@@ -2081,6 +2081,20 @@
             return res;
         }
 
+        function deduplicateLessonsList(lessonsList) {
+            if (!Array.isArray(lessonsList)) return [];
+            const seen = new Set();
+            const result = [];
+            for (const item of lessonsList) {
+                if (!item) continue;
+                const key = `${Number(item.day)}__${String(item.start || '').trim()}__${String(item.className || '').trim().toUpperCase()}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                result.push(item);
+            }
+            return result;
+        }
+
         function loadState() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
@@ -2129,6 +2143,8 @@
                 state.aiReflections = [];
                 state.aiSources = [];
             }
+
+            state.lessons = deduplicateLessonsList(state.lessons);
 
             const defaultInit = buildInitialRosters();
             Object.keys(defaultInit).forEach(cls => {
@@ -2602,14 +2618,14 @@
 
                         html += `
                             <div class="rounded-xl border ${isNow ? 'border-red-500 ring-1 ring-red-500/60' : style.border} ${style.bg} border-l-4 ${style.accent} p-3.5 transition hover:shadow-lg ${isCompleted ? 'opacity-65' : ''}">
-                                <div class="flex items-center justify-between gap-2 mb-2">
-                                    <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg ${style.badgeBg} ${style.badgeText} shadow-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                                    <div class="flex items-center gap-1 flex-wrap min-w-0">
+                                        <span class="text-xs font-extrabold px-2 py-0.5 rounded-lg ${style.badgeBg} ${style.badgeText} shadow-xs shrink-0">
                                             ${escapeHtml(lesson.className)}
                                         </span>
                                         ${shiftBadge}
                                     </div>
-                                    <div class="text-xs sm:text-sm font-bold text-white tabular-nums shrink-0 flex items-center gap-1">
+                                    <div class="text-xs font-bold text-white tabular-nums shrink-0 flex items-center gap-1">
                                         ${isNow ? '<span class="w-2 h-2 rounded-full bg-red-500 pulse-ring"></span>' : ''}
                                         <span>${lesson.start} – ${lesson.end}</span>
                                     </div>
@@ -2637,24 +2653,24 @@
                                     </div>
                                 ` : ''}
 
-                                <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-zinc-800/80">
-                                    <button onclick="openJournalModal('${lesson.id}', '${dateISO}')" class="relative px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition ${jStats.hasData ? 'bg-amber-400 text-neutral-950' : 'bg-neutral-950 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35'}" title="${needsJournalFill ? 'Урок прошёл, а журнал ещё не заполнен' : 'Открыть журнал урока'}">
-                                        <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                                <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-zinc-800/80">
+                                    <button onclick="openJournalModal('${lesson.id}', '${dateISO}')" class="relative px-2 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shrink-0 transition ${jStats.hasData ? 'bg-amber-400 text-neutral-950' : 'bg-neutral-950 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35'}" title="${needsJournalFill ? 'Урок прошёл, а журнал ещё не заполнен' : 'Открыть журнал урока'}">
+                                        <i data-lucide="clipboard-check" class="w-3.5 h-3.5 shrink-0"></i>
                                         <span>Журнал</span>
                                         ${needsJournalFill ? '<span class="w-2 h-2 rounded-full bg-orange-400 pulse-ring" title="Журнал ещё не заполнен"></span>' : ''}
                                     </button>
 
-                                    <div class="flex items-center gap-1">
-                                        <button onclick="openBoardMode('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg bg-neutral-950 text-zinc-400 hover:text-emerald-400 border border-zinc-800 transition" title="На экран / Проектор (без оценок)">
+                                    <div class="flex items-center gap-1 flex-wrap">
+                                        <button onclick="openBoardMode('${lesson.id}', '${dateISO}')" class="p-1 rounded-lg bg-neutral-950 text-zinc-400 hover:text-emerald-400 border border-zinc-800 transition" title="На экран / Проектор (без оценок)">
                                             <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
                                         </button>
-                                        <button onclick="openAiCoachForLesson('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg bg-neutral-950 text-zinc-400 hover:text-red-400 border border-zinc-800 transition" title="Обсудить урок с ИИ-методистом">
+                                        <button onclick="openAiCoachForLesson('${lesson.id}', '${dateISO}')" class="p-1 rounded-lg bg-neutral-950 text-zinc-400 hover:text-red-400 border border-zinc-800 transition" title="Обсудить урок с ИИ-методистом">
                                             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                                         </button>
-                                        <button onclick="toggleComplete('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg border transition ${isCompleted ? 'bg-amber-400 text-neutral-950 border-amber-400' : 'bg-neutral-950 text-zinc-400 border-zinc-800 hover:text-amber-400'}" title="${isCompleted ? 'Урок проведён' : 'Отметить как проведённый'}">
+                                        <button onclick="toggleComplete('${lesson.id}', '${dateISO}')" class="p-1 rounded-lg border transition ${isCompleted ? 'bg-amber-400 text-neutral-950 border-amber-400' : 'bg-neutral-950 text-zinc-400 border-zinc-800 hover:text-amber-400'}" title="${isCompleted ? 'Урок проведён' : 'Отметить как проведённый'}">
                                             <i data-lucide="check" class="w-3.5 h-3.5"></i>
                                         </button>
-                                        <button onclick="openLessonModal('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg bg-neutral-950 text-zinc-400 hover:text-amber-400 border border-zinc-800 transition" title="Заметка и настройки урока">
+                                        <button onclick="openLessonModal('${lesson.id}', '${dateISO}')" class="p-1 rounded-lg bg-neutral-950 text-zinc-400 hover:text-amber-400 border border-zinc-800 transition" title="Заметка и настройки урока">
                                             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                         </button>
                                     </div>
@@ -3222,8 +3238,13 @@
                     note,
                     completed
                 };
-                state.lessons.push(newLesson);
-                showToast('Новый урок добавлен');
+                const dupExists = state.lessons.some(l => Number(l.day) === day && l.start === start && (l.className || '').toUpperCase() === className);
+                if (dupExists) {
+                    showToast('Такой урок в это время уже есть в расписании');
+                } else {
+                    state.lessons.push(newLesson);
+                    showToast('Новый урок добавлен');
+                }
             }
 
             if (className && !state.rosters[className]) {
@@ -4126,7 +4147,7 @@
         let assistantHistory = [
             {
                 role: 'bot',
-                text: 'Здравствуйте, Руслан Витальевич! Внесу в расписание, журнал и материалы по тексту или фото. Например:\n• «В понедельник 7Б оценки: Ахметов 8, Иванова 9, Дәрібаева Н»\n• «В понедельник 7Б заметка: проверить сочинения»\n• «В среду 6В ДЗ: § 15, упр. 98»\n• Прикрепите фото тетради или списка оценок (или вставьте Ctrl+V)'
+                text: 'Здравствуйте, Руслан Витальевич! Я выполняю любые команды по расписанию, журналу и материалам (текстом и по фото):\n• «В 7Б на 08.12 оценки: Акенова 9, Босиков 8, Волобуев Н»\n• «В понедельник 7Б задание в журнал: § 14, упр. 112 (письменно)»\n• «В среду 6В заметка: проверить тетради»\n• Или задайте любой вопрос / прикрепите фото тетради или списка оценок.'
             }
         ];
         let assistantPendingImages = [];
@@ -4151,7 +4172,7 @@
             assistantHistory = [
                 {
                     role: 'bot',
-                    text: 'История очищена. Готов выполнить команду по расписанию, журналу, заметкам или фото!'
+                    text: 'История очищена. Готов выполнить команду по расписанию, журналу, заданиям или фото!'
                 }
             ];
             renderAssistantMessages();
@@ -4256,12 +4277,12 @@
             if (window.lucide) lucide.createIcons();
         }
 
-        function applyGradeOrAttendanceToJournal(targetLesson, dateISO, tokenName, tokenVal) {
+        function applyGradeOrAttendanceToJournal(targetLesson, dateISO, tokenName, tokenVal, extraComment = '') {
             const cls = targetLesson.className;
             const roster = state.rosters[cls] || [];
             const q = String(tokenName || '')
                 .toLowerCase()
-                .replace(/^(?:ученик(?:у|а)?|оценк[аиуе]?|баллы?|в\s*журнал|журнал)\s+/i, '')
+                .replace(/^(?:ученик(?:у|а|ам)?|оценк[аиуе]?|баллы?|в\s*журнал|журнал)\s+/i, '')
                 .replace(/[,:;\-]+$/g, '')
                 .replace(/\s+/g, ' ')
                 .trim();
@@ -4282,6 +4303,9 @@
             if (!state.journalRecords[jKey][student.id]) {
                 state.journalRecords[jKey][student.id] = { status: 'present', grade: null, comment: '' };
             }
+            if (extraComment) {
+                state.journalRecords[jKey][student.id].comment = extraComment;
+            }
 
             const lowVal = String(tokenVal).trim().toLowerCase();
             if (lowVal === 'н' || lowVal === 'отс' || lowVal === 'absent') {
@@ -4301,9 +4325,39 @@
                 const clamped = Math.max(0, Math.min(maxSc, num));
                 state.journalRecords[jKey][student.id].status = 'present';
                 state.journalRecords[jKey][student.id].grade = clamped;
-                return { matched: true, summary: `${student.name}: ${clamped}` };
+                return { matched: true, summary: `${student.name}: ${clamped}${extraComment ? ` (${extraComment})` : ''}` };
             }
             return { matched: false, name: student.name };
+        }
+
+        function parseRussianDateFromText(text) {
+            const monthsMap = {
+                'январ': 1, 'феврал': 2, 'март': 3, 'апрел': 4, 'ма': 5, 'июн': 6,
+                'июл': 7, 'август': 8, 'сентябр': 9, 'октябр': 10, 'ноябр': 11, 'декабр': 12
+            };
+            const ruMonthMatch = text.match(/(?:^|[^0-9])(\d{1,2})\s+(январ[ья]|феврал[ья]|март[а]?|апрел[ья]|ма[йя]|июн[ья]|июл[ья]|август[а]?|сентябр[ья]|октябр[ья]|ноябр[ья]|декабр[ья])(?:\s+(\d{4}))?(?=$|[^А-Яа-яЁё0-9])/i);
+            if (ruMonthMatch) {
+                const dd = Number(ruMonthMatch[1]);
+                const monWord = ruMonthMatch[2].toLowerCase();
+                let mm = null;
+                for (const [prefix, mNum] of Object.entries(monthsMap)) {
+                    if (monWord.startsWith(prefix)) { mm = mNum; break; }
+                }
+                const yyyy = ruMonthMatch[3] ? Number(ruMonthMatch[3]) : (state.selectedMonday ? state.selectedMonday.getFullYear() : new Date().getFullYear());
+                if (mm && dd >= 1 && dd <= 31) {
+                    return { date: new Date(yyyy, mm - 1, dd), matchedStr: ruMonthMatch[0] };
+                }
+            }
+            const dotMatch = text.match(/(?:^|[^:\d])(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?![:\d])/);
+            if (dotMatch) {
+                const dd = Number(dotMatch[1]);
+                const mm = Number(dotMatch[2]);
+                if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                    const yyyy = dotMatch[3] ? Number(dotMatch[3]) : (state.selectedMonday ? state.selectedMonday.getFullYear() : new Date().getFullYear());
+                    return { date: new Date(yyyy, mm - 1, dd), matchedStr: dotMatch[0].trim() };
+                }
+            }
+            return null;
         }
 
         function parseAssistantCommand(rawText) {
@@ -4312,43 +4366,71 @@
 
             let dayId = null;
             let targetDateObj = null;
+            let matchedDateStr = '';
 
-            const dateMatch = text.match(/(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?/);
-            if (dateMatch) {
-                const dd = Number(dateMatch[1]);
-                const mm = Number(dateMatch[2]);
-                const yyyy = dateMatch[3] ? Number(dateMatch[3]) : state.selectedMonday.getFullYear();
-                const parsed = new Date(yyyy, mm - 1, dd);
-                if (!isNaN(parsed.getTime())) {
-                    const jsD = parsed.getDay();
-                    if (jsD === 0 || jsD === 6) {
-                        return { ok: false, reply: `Дата ${formatDateDDMMYYYY(parsed)} выпадает на выходной (Сб/Вс). Укажите будний день (Пн–Пт).` };
-                    }
-                    targetDateObj = parsed;
-                    dayId = jsD;
-                    state.selectedMonday = getMondayOfWeek(parsed);
+            const parsedDateRes = parseRussianDateFromText(text);
+            if (parsedDateRes && !isNaN(parsedDateRes.date.getTime())) {
+                const parsed = parsedDateRes.date;
+                matchedDateStr = parsedDateRes.matchedStr;
+                const jsD = parsed.getDay();
+                if (jsD === 0 || jsD === 6) {
+                    return { handled: true, ok: false, reply: `Дата ${formatDateDDMMYYYY(parsed)} выпадает на выходной (Сб/Вс). Укажите будний день (Пн–Пт).` };
                 }
+                targetDateObj = parsed;
+                dayId = jsD;
+                state.selectedMonday = getMondayOfWeek(parsed);
             }
 
             if (!dayId) {
-                if (/понедельник|\bпн\b/i.test(lower)) dayId = 1;
-                else if (/вторник|\bвт\b/i.test(lower)) dayId = 2;
-                else if (/сред[ауе]|\bср\b/i.test(lower)) dayId = 3;
-                else if (/четверг|\bчт\b/i.test(lower)) dayId = 4;
-                else if (/пятниц[ауе]|\bпт\b/i.test(lower)) dayId = 5;
+                if (/понедельник|(?:^|[^А-Яа-яЁё])пн(?=$|[^А-Яа-яЁё])/i.test(lower)) dayId = 1;
+                else if (/вторник|(?:^|[^А-Яа-яЁё])вт(?=$|[^А-Яа-яЁё])/i.test(lower)) dayId = 2;
+                else if (/сред[ауе]|(?:^|[^А-Яа-яЁё])ср(?=$|[^А-Яа-яЁё])/i.test(lower)) dayId = 3;
+                else if (/четверг|(?:^|[^А-Яа-яЁё])чт(?=$|[^А-Яа-яЁё])/i.test(lower)) dayId = 4;
+                else if (/пятниц[ауе]|(?:^|[^А-Яа-яЁё])пт(?=$|[^А-Яа-яЁё])/i.test(lower)) dayId = 5;
                 else if (/сегодня/i.test(lower)) {
-                    const d = new Date().getDay();
-                    if (d >= 1 && d <= 5) dayId = d;
+                    const nowD = new Date();
+                    const d = nowD.getDay();
+                    if (d >= 1 && d <= 5) {
+                        dayId = d;
+                        targetDateObj = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
+                        state.selectedMonday = getMondayOfWeek(targetDateObj);
+                    }
                 } else if (/завтра/i.test(lower)) {
-                    const d = new Date(Date.now() + 86400000).getDay();
-                    if (d >= 1 && d <= 5) dayId = d;
+                    const tmr = new Date(Date.now() + 86400000);
+                    const d = tmr.getDay();
+                    if (d >= 1 && d <= 5) {
+                        dayId = d;
+                        targetDateObj = new Date(tmr.getFullYear(), tmr.getMonth(), tmr.getDate());
+                        state.selectedMonday = getMondayOfWeek(targetDateObj);
+                    }
+                } else if (/вчера/i.test(lower)) {
+                    const yst = new Date(Date.now() - 86400000);
+                    const d = yst.getDay();
+                    if (d >= 1 && d <= 5) {
+                        dayId = d;
+                        targetDateObj = new Date(yst.getFullYear(), yst.getMonth(), yst.getDate());
+                        state.selectedMonday = getMondayOfWeek(targetDateObj);
+                    }
                 }
+            }
+
+            let className = null;
+            const classMatch = text.match(/(?:^|[^0-9А-Яа-яЁёA-Za-z])([5-9]|1[01])\s*([а-яёa-z])(?=$|[^А-Яа-яЁёA-Za-z0-9])/i);
+            if (classMatch) {
+                className = (classMatch[1] + classMatch[2]).toUpperCase();
+            }
+
+            if (!dayId && className && state.activeJournalContext && state.activeJournalContext.className === className) {
+                const [y, m, d] = state.activeJournalContext.dateISO.split('-').map(Number);
+                targetDateObj = new Date(y, m - 1, d);
+                dayId = targetDateObj.getDay();
             }
 
             if (!dayId) {
                 return {
+                    handled: false,
                     ok: false,
-                    reply: 'Укажите день недели (понедельник, вторник, среда, четверг, пятница) или дату (например, 14.12), чтобы я знал, куда внести запись.'
+                    reply: 'Укажите день недели (понедельник, вторник, среда, четверг, пятница) или дату (например, 08.12 или 8 декабря), чтобы я знал, куда внести запись.'
                 };
             }
 
@@ -4359,24 +4441,15 @@
             const dateISO = toInputDateValue(targetDateObj);
             const dateDisplay = formatDateDDMMYYYY(targetDateObj);
 
-            let className = null;
-            const classMatch = text.match(/\b([5-9]|1[01])\s*([а-яёa-z])\b/i);
-            if (classMatch) {
-                className = (classMatch[1] + classMatch[2]).toUpperCase();
-            }
-
             let startTime = null;
             let endTime = null;
-            const timeRangeMatch = text.match(/(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/);
+            const timeRangeMatch = text.match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/);
             if (timeRangeMatch) {
                 startTime = `${String(timeRangeMatch[1]).padStart(2, '0')}:${timeRangeMatch[2]}`;
                 endTime = `${String(timeRangeMatch[3]).padStart(2, '0')}:${timeRangeMatch[4]}`;
             } else {
-                const singleTimeMatch = text.match(/(?:в\s*)?(\d{1,2})[:.](\d{2})/);
-                if (singleTimeMatch && !dateMatch) {
-                    startTime = `${String(singleTimeMatch[1]).padStart(2, '0')}:${singleTimeMatch[2]}`;
-                    endTime = minutesToTime(timeToMinutes(startTime) + 40);
-                } else if (singleTimeMatch && dateMatch && singleTimeMatch[0] !== dateMatch[0]) {
+                const singleTimeMatch = text.match(/(?:в\s*)?(\d{1,2}):(\d{2})/);
+                if (singleTimeMatch && singleTimeMatch[0] !== matchedDateStr) {
                     startTime = `${String(singleTimeMatch[1]).padStart(2, '0')}:${singleTimeMatch[2]}`;
                     endTime = minutesToTime(timeToMinutes(startTime) + 40);
                 }
@@ -4384,11 +4457,11 @@
 
             let payload = '';
             const colonIdx = text.indexOf(':');
-            if (colonIdx !== -1) {
+            if (colonIdx !== -1 && (!singleTimeColonOnly(text, colonIdx))) {
                 payload = text.slice(colonIdx + 1).trim();
             }
 
-            if (/^(удали|убери|отмени)\b/i.test(lower)) {
+            if (/^(удали|убери|отмени)(?=$|[^А-Яа-яЁё])/i.test(lower)) {
                 const dayLessons = state.lessons.filter(l => Number(l.day) === dayId);
                 let target = null;
                 if (startTime) {
@@ -4398,26 +4471,37 @@
                     target = dayLessons.find(l => l.className.toUpperCase() === className);
                 }
                 if (!target) {
-                    return { ok: false, reply: `Не нашёл подходящий урок в ${dayName} (${dateDisplay}) для удаления. Уточните класс или время.` };
+                    return { handled: true, ok: false, reply: `Не нашёл подходящий урок в ${dayName} (${dateDisplay}) для удаления. Уточните класс или время.` };
                 }
                 state.lessons = state.lessons.filter(l => l.id !== target.id);
                 saveState();
                 renderAll();
-                return { ok: true, reply: `Удалил урок: ${dayName}, ${target.start}–${target.end} (${target.className}).` };
+                return { handled: true, ok: true, reply: `Удалил урок: ${dayName}, ${target.start}–${target.end} (${target.className}).` };
             }
 
-            const isExplicitAddLesson = /^(добавь|поставь|создай|внеси\s+урок|новое\s+занятие)\b/i.test(lower) || (startTime && !/заметк|дз|д\/з|домашн|раздат/i.test(lower));
+            const hasContentIntent = /заметк|дз|д\/з|домашн|задани|раздат|карточк|оценк|балл|журнал|посещ|был|присутств/i.test(lower);
+            const isExplicitAddLesson = /^(добавь|поставь|создай|внеси)\s+(?:новый\s+)?(?:урок|занятие|консультац)/i.test(lower)
+                || (/^(добавь|поставь|создай)(?=$|[^А-Яа-яЁё])/i.test(lower) && startTime && !hasContentIntent);
+
             if (isExplicitAddLesson && startTime) {
                 const cls = className || '7Б';
+                const existingSame = state.lessons.find(l => Number(l.day) === dayId && l.start === startTime && (l.className || '').toUpperCase() === cls);
+                if (existingSame) {
+                    return {
+                        handled: true,
+                        ok: false,
+                        reply: `Урок для ${cls} в ${dayName} в ${startTime} уже есть в расписании — дублировать не стал.`
+                    };
+                }
                 let subj = payload;
                 if (!subj) {
                     subj = text
                         .replace(/^(добавь|поставь|создай|внеси)\s*/i, '')
-                        .replace(/(в\s*)?(понедельник|вторник|среду|среда|четверг|пятницу|пятница|\bпн\b|\bвт\b|\bср\b|\bчт\b|\bпт\b)/gi, '')
+                        .replace(/(в\s*)?(понедельник|вторник|среду|среда|четверг|пятницу|пятница|(?:^|[^А-Яа-яЁё])(?:пн|вт|ср|чт|пт)(?=$|[^А-Яа-яЁё]))/gi, '')
                         .replace(/\d{1,2}\.\d{1,2}(?:\.\d{4})?/g, '')
-                        .replace(/(в\s*)?\d{1,2}[:.]\d{2}(?:\s*[-–]\s*\d{1,2}[:.]\d{2})?/g, '')
-                        .replace(/\b([5-9]|1[01])\s*[а-яёa-z]\b/gi, '')
-                        .replace(/\bкласс\b/gi, '')
+                        .replace(/(в\s*)?\d{1,2}:\d{2}(?:\s*[-–]\s*\d{1,2}:\d{2})?/g, '')
+                        .replace(/(?:^|[^0-9А-Яа-яЁёA-Za-z])([5-9]|1[01])\s*[а-яёa-z](?=$|[^А-Яа-яЁёA-Za-z0-9])/gi, ' ')
+                        .replace(/(?:^|[^А-Яа-яЁё])(урок|занятие|класс)(?=$|[^А-Яа-яЁё])/gi, ' ')
                         .trim();
                 }
 
@@ -4441,6 +4525,7 @@
                 saveState();
                 renderAll();
                 return {
+                    handled: true,
                     ok: true,
                     reply: `Добавил в расписание:\n📅 ${dayName} (${dateDisplay})\n⏰ ${newLesson.start}–${newLesson.end} • Класс ${cls}${subj ? `\n📘 ${subj}` : ''}`
                 };
@@ -4451,7 +4536,10 @@
                 .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
 
             let targetLesson = null;
-            if (startTime) {
+            if (startTime && className) {
+                targetLesson = dayLessons.find(l => l.start === startTime && l.className.toUpperCase() === className);
+            }
+            if (!targetLesson && startTime) {
                 targetLesson = dayLessons.find(l => l.start === startTime);
             }
             if (!targetLesson && className) {
@@ -4464,42 +4552,57 @@
             if (!targetLesson) {
                 const available = dayLessons.map(l => `${l.className} (${l.start})`).join(', ');
                 return {
+                    handled: true,
                     ok: false,
                     reply: available
-                        ? `В ${dayName} несколько уроков: ${available}. Укажите, для какого именно класса или времени внести запись.`
-                        : `В ${dayName} пока нет уроков. Чтобы создать новый, укажите время и класс (например: «Добавь в ${dayName} 15:00 7Б консультация»).`
+                        ? `В ${dayName} (${dateDisplay}) несколько уроков: ${available}. Укажите класс (например, 7Б или 6В).`
+                        : `В ${dayName} (${dateDisplay}) пока нет уроков.`
                 };
             }
 
             if (!payload) {
                 payload = text
-                    .replace(/^(запиши|внеси|добавь|поставь)\s*/i, '')
-                    .replace(/(в|на)\s*(понедельник|вторник|среду|среда|четверг|пятницу|пятница|\bпн\b|\bвт\b|\bср\b|\bчт\b|\bпт\b)/gi, '')
+                    .replace(/^(запиши|внеси|добавь|поставь|вставь)\s*/i, '')
+                    .replace(/(в|на)\s*(понедельник|вторник|среду|среда|четверг|пятницу|пятница|пн|вт|ср|чт|пт|сегодня|завтра|вчера)(?=$|[^А-Яа-яЁё])/gi, '')
+                    .replace(/(?:^|[^0-9])\d{1,2}\s+(январ[ья]|феврал[ья]|март[а]?|апрел[ья]|ма[йя]|июн[ья]|июл[ья]|август[а]?|сентябр[ья]|октябр[ья]|ноябр[ья]|декабр[ья])(?:\s+\d{4})?(?=$|[^А-Яа-яЁё0-9])/gi, ' ')
                     .replace(/\d{1,2}\.\d{1,2}(?:\.\d{4})?/g, '')
-                    .replace(/\b([5-9]|1[01])\s*[а-яёa-z]\b/gi, '')
-                    .replace(/\b(класс|заметка|заметку|дз|д\/з|домашнее\s+задание|раздатка|раздаточный\s+материал)\b/gi, '')
+                    .replace(/(?:^|[^0-9А-Яа-яЁёA-Za-z])([5-9]|1[01])\s*[а-яёa-z](?=$|[^А-Яа-яЁёA-Za-z0-9])/gi, ' ')
+                    .replace(/(?:^|[^А-Яа-яЁё])(класс|в\s*журнал|журнал|заметка|заметку|дз|д\/з|домашнее\s+задание|задание|задания|раздатка|раздаточный\s+материал)(?=$|[^А-Яа-яЁё])/gi, ' ')
                     .replace(/^[-–—,\s]+/, '')
                     .trim();
             }
 
             if (!payload) {
-                return { ok: false, reply: 'Напишите после двоеточия текст заметки или домашнего задания (например: «В среду 7Б заметка: проверить тетради»).' };
+                return { handled: true, ok: false, reply: 'Напишите после двоеточия текст задания, оценки или заметки (например: «В понедельник 7Б задание в журнал: упр. 115»).' };
             }
 
-            if (/\b(дз|д\/з|домашн)/i.test(lower)) {
+            // 1) Домашнее задание / Задание в урок и журнал
+            const isAssignmentOrHw = /(?:^|[^А-Яа-яЁё])(дз|д\/з|домашн|задани[еяюй])/i.test(lower);
+            if (isAssignmentOrHw) {
                 const matKey = getMaterialsKey(dateISO, targetLesson.id);
                 const curMat = getLessonMaterials(dateISO, targetLesson.id);
                 curMat.homework = curMat.homework ? `${curMat.homework}\n${payload}` : payload;
                 state.lessonMaterials[matKey] = curMat;
+
+                // Если пользователь упомянул журнал — дублируем задание также в заметку урока на дату, чтобы оно отображалось и в карточке, и при открытии журнала
+                if (/журнал/i.test(lower)) {
+                    const existingNote = state.lessonNotesByDate[matKey] || '';
+                    const tagged = `Задание: ${payload}`;
+                    if (!existingNote.includes(payload)) {
+                        state.lessonNotesByDate[matKey] = existingNote ? `${existingNote}\n${tagged}` : tagged;
+                    }
+                }
                 saveState();
                 renderAll();
                 return {
+                    handled: true,
                     ok: true,
-                    reply: `Записал домашнее задание на ${dayName} (${dateDisplay}) для ${targetLesson.className}:\n📝 ${payload}`
+                    reply: `Внёс задание на ${dayName} (${dateDisplay}) для ${targetLesson.className}:\n📝 ${payload}`
                 };
             }
 
-            if (/\b(раздат|карточк)/i.test(lower)) {
+            // 2) Раздаточный материал
+            if (/(?:^|[^А-Яа-яЁё])(раздат|карточк)/i.test(lower)) {
                 const matKey = getMaterialsKey(dateISO, targetLesson.id);
                 const curMat = getLessonMaterials(dateISO, targetLesson.id);
                 curMat.handouts = curMat.handouts ? `${curMat.handouts}\n${payload}` : payload;
@@ -4507,13 +4610,15 @@
                 saveState();
                 renderAll();
                 return {
+                    handled: true,
                     ok: true,
                     reply: `Добавил раздаточный материал на ${dayName} (${dateDisplay}) для ${targetLesson.className}:\n📄 ${payload}`
                 };
             }
 
-            const looksLikeJournalCmd = /\b(оценк[аиуе]?|баллы?|в\s*журнал|журнал|посещ|был|присутств)\b/i.test(lower)
-                || /(?:^|[,;\n])\s*[А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ.]+\s*[-–—:=]?\s*\d+(?:[.,]\d+)?/i.test(payload);
+            // 3) Оценки, баллы и посещаемость в журнал
+            const looksLikeJournalCmd = /(?:^|[^А-Яа-яЁё])(оценк[аиуе]?|баллы?|в\s*журнал|журнал|посещ|был|присутств)(?=$|[^А-Яа-яЁё])/i.test(lower)
+                || /(?:^|[,;\n])\s*[А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ.]+\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н|оп\.?|опозд)(?:$|[,;\n\s(])/i.test(payload);
 
             if (looksLikeJournalCmd) {
                 const cleanedPayload = payload
@@ -4523,9 +4628,12 @@
                 const applied = [];
                 const skipped = [];
                 items.forEach(chunk => {
-                    const m = chunk.match(/^([А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ\s.]+?)\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н|оп\.?|опозд)$/i);
+                    const commentMatch = chunk.match(/\(([^)]+)\)/);
+                    const extraComm = commentMatch ? commentMatch[1].trim() : '';
+                    const cleanChunk = chunk.replace(/\([^)]+\)/g, '').trim();
+                    const m = cleanChunk.match(/^([А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ\s.]+?)\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н|оп\.?|опозд)$/i);
                     if (m) {
-                        const resItem = applyGradeOrAttendanceToJournal(targetLesson, dateISO, m[1].trim(), m[2].trim());
+                        const resItem = applyGradeOrAttendanceToJournal(targetLesson, dateISO, m[1].trim(), m[2].trim(), extraComm);
                         if (resItem.matched) applied.push(resItem.summary);
                         else skipped.push(chunk);
                     } else if (chunk) {
@@ -4540,29 +4648,39 @@
                     renderAll();
                     const skipNote = skipped.length > 0 ? `\nНе найдено в списке ${targetLesson.className}: ${skipped.join(', ')}` : '';
                     return {
+                        handled: true,
                         ok: true,
                         reply: `Внёс в журнал (${targetLesson.className}, ${dateDisplay}):\n✅ ${applied.join(', ')}${skipNote}`
                     };
                 }
                 return {
+                    handled: true,
                     ok: false,
                     reply: `Не нашёл учеников в классе ${targetLesson.className} по запросу «${cleanedPayload}». Проверьте написание фамилии или откройте «Журнал → Список».`
                 };
             }
 
+            // 4) Заметка к уроку на конкретную дату
             const noteKey = getMaterialsKey(dateISO, targetLesson.id);
             const existingNote = state.lessonNotesByDate[noteKey] || '';
             state.lessonNotesByDate[noteKey] = existingNote ? `${existingNote}\n${payload}` : payload;
             saveState();
             renderAll();
             return {
+                handled: true,
                 ok: true,
                 reply: `Внёс заметку на ${dayName} (${dateDisplay}, ${targetLesson.start}) для ${targetLesson.className}:\n📌 ${payload}`
             };
         }
 
+        function singleTimeColonOnly(text, colonIdx) {
+            const before = text.slice(0, colonIdx);
+            const after = text.slice(colonIdx + 1);
+            return /\d{1,2}$/.test(before) && /^\d{2}(?:\s|$)/.test(after) && text.indexOf(':', colonIdx + 1) === -1;
+        }
+
         async function handleAssistantSubmit(e) {
-            e.preventDefault();
+            if (e) e.preventDefault();
             const input = document.getElementById('assistant-input');
             const sendBtn = document.getElementById('assistant-send-btn');
             if (!input) return;
@@ -4576,18 +4694,26 @@
             renderAssistantAttachmentsBar();
             renderAssistantMessages();
 
+            // Сначала пробуем выполнить быструю локальную команду, если нет фото
             if (imgs.length === 0) {
                 const res = parseAssistantCommand(val);
-                assistantHistory.push({ role: 'bot', text: res.reply });
-                renderAssistantMessages();
-                if (res.ok) {
+                if (res.handled && res.ok) {
+                    assistantHistory.push({ role: 'bot', text: res.reply });
+                    renderAssistantMessages();
                     showToast('Помощник обновил данные');
+                    return;
                 }
-                return;
+                // Если дата/день указаны явно, но ученик/урок не найден — показываем точную подсказку
+                if (res.handled && !res.ok && !/помоги|составь|придумай|объясни|как\s/i.test(val)) {
+                    assistantHistory.push({ role: 'bot', text: res.reply });
+                    renderAssistantMessages();
+                    return;
+                }
             }
 
+            // Для свободных запросов, генерации заданий или фото обращаемся к ИИ-движку
             if (sendBtn) sendBtn.disabled = true;
-            assistantHistory.push({ role: 'bot', text: 'Изучаю фото и вношу данные...' });
+            assistantHistory.push({ role: 'bot', text: imgs.length > 0 ? 'Изучаю фото и вношу данные...' : 'Обрабатываю запрос через ИИ...' });
             renderAssistantMessages();
 
             const rosterHint = Object.entries(state.rosters || {})
@@ -4596,11 +4722,13 @@
 
             const sysPrompt = [
                 'Ты умный помощник учителя в портале расписания и журнала (КГУ «ОШ № 48»).',
-                'Пользователь прикрепил фото (например, список оценок/посещаемости, фото тетради, расписания или задания) и написал комментарий.',
                 `Списки учеников по классам: ${rosterHint}.`,
                 `Текущая выбранная неделя начинается в понедельник: ${state.selectedMonday ? toInputDateValue(state.selectedMonday) : ''}.`,
-                'Если на фото видны оценки, пропуски (Н), заметки, Д/З или уроки, в конце ответа добавь блок КОМАНДА: с одной строкой для быстрого внесения (например: КОМАНДА: В понедельник 7Б оценки: Фамилия 8, ... или КОМАНДА: В среду 6В ДЗ: ...).',
-                'Отвечай кратко, по-русски и по делу.'
+                'Если пользователь просит внести оценки, пропуски (Н), задание/ДЗ, заметку или урок (текстом или по фото), в конце ответа обязательно добавь одну строку формата:',
+                'КОМАНДА: В понедельник 7Б оценки: Фамилия 8, Фамилия2 Н',
+                'или КОМАНДА: В понедельник 7Б задание в журнал: текст задания',
+                'или КОМАНДА: В среду 6В заметка: текст заметки',
+                'Если пользователь просит придумать задание, упражнение или ответить на вопрос — ответь кратко и по делу на русском языке.'
             ].join('\n');
 
             const parts = [];
@@ -4630,14 +4758,14 @@
                         const appliedRes = parseAssistantCommand(cmdMatch[1].trim());
                         if (appliedRes && appliedRes.ok) {
                             botReply = botReply.replace(/КОМАНДА:\s*.+$/im, '').trim() + `\n\n${appliedRes.reply}`;
-                            showToast('Данные с фото внесены в портал');
+                            showToast('Данные внесены в портал');
                         }
                     }
                 } else {
-                    botReply = `Ошибка ИИ: ${data?.error || 'не удалось распознать фото'}`;
+                    botReply = `Ошибка ИИ: ${data?.error || 'сервер не вернул ответ'}`;
                 }
             } catch (err) {
-                botReply = `Не удалось обработать фото: ${err.message}`;
+                botReply = `Не удалось связаться с ИИ: ${err.message}`;
             } finally {
                 if (sendBtn) sendBtn.disabled = false;
             }
@@ -7544,6 +7672,15 @@
         return;
       }
       const dump = JSON.parse(json.data);
+      if (dump && dump[STORAGE_KEY]) {
+        try {
+          const parsedStorage = JSON.parse(dump[STORAGE_KEY]);
+          if (Array.isArray(parsedStorage.lessons)) {
+            parsedStorage.lessons = deduplicateLessonsList(parsedStorage.lessons);
+            dump[STORAGE_KEY] = JSON.stringify(parsedStorage);
+          }
+        } catch (_) {}
+      }
       const count = applyCleanPortalDump(dump);
       if (count === 0) {
         setCloudStatus('В облаке нет данных портала');
@@ -7571,6 +7708,15 @@
       if (!shouldPull) return;
 
       const dump = JSON.parse(json.data);
+      if (dump && dump[STORAGE_KEY]) {
+        try {
+          const parsedStorage = JSON.parse(dump[STORAGE_KEY]);
+          if (Array.isArray(parsedStorage.lessons)) {
+            parsedStorage.lessons = deduplicateLessonsList(parsedStorage.lessons);
+            dump[STORAGE_KEY] = JSON.stringify(parsedStorage);
+          }
+        } catch (_) {}
+      }
       const count = applyCleanPortalDump(dump);
       if (count > 0) {
         if (remoteUpdated) localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, remoteUpdated);
