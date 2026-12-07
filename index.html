@@ -599,6 +599,10 @@
                     <i data-lucide="award" class="w-4 h-4"></i>
                     <span>Годовые оценки</span>
                 </button>
+                <button type="button" onclick="openQualitySummaryReportModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 text-xs font-bold inline-flex items-center gap-1.5 transition">
+                    <i data-lucide="table-2" class="w-4 h-4"></i>
+                    <span>Отчёт качества</span>
+                </button>
             </div>
         </div>
 
@@ -645,6 +649,44 @@
             <!-- Бланк отчёта (белый лист формата документа, редактируемый перед печатью/выгрузкой) -->
             <div class="overflow-y-auto p-4 sm:p-8 bg-neutral-950/90 flex-1">
                 <div id="sor-report-paper" contenteditable="true" class="bg-white text-neutral-950 rounded-xl shadow-2xl p-6 sm:p-10 max-w-4xl mx-auto space-y-4 text-xs sm:text-sm leading-relaxed outline-none ring-1 ring-zinc-300"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Отчёт по качеству знаний по классам и параллелям (формат таблицы 1796666069.xls) -->
+    <div id="quality-report-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[70] hidden items-center justify-center p-3 sm:p-4">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-emerald-500/35 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-zinc-800 bg-neutral-950 flex items-center justify-between gap-3 shrink-0 no-print">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="bg-emerald-500/20 border border-emerald-500/40 p-2 rounded-xl text-emerald-300 shrink-0">
+                        <i data-lucide="table-2" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="quality-report-modal-title" class="text-base sm:text-lg font-bold text-white truncate">Отчёт по успеваемости и % качества знаний</h3>
+                        <p class="text-[11px] text-zinc-400">Таблица по классам, параллелям и «Итого» • Копирование в Excel, выгрузка .xls и печать</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    <button type="button" onclick="copyQualityReportForExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 text-xs font-bold inline-flex items-center gap-1 transition">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>В Excel</span>
+                    </button>
+                    <button type="button" onclick="downloadQualityReportXls()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-bold inline-flex items-center gap-1 transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Скачать (.xls)</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-zinc-200 border border-zinc-700 text-xs font-bold inline-flex items-center gap-1 transition">
+                        <i data-lucide="printer" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Печать</span>
+                    </button>
+                    <button type="button" onclick="closeQualitySummaryReportModal()" class="text-zinc-400 hover:text-amber-400 p-1.5 rounded-lg transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-y-auto p-4 sm:p-8 bg-neutral-950/90 flex-1">
+                <div id="quality-report-paper" contenteditable="true" class="bg-white text-neutral-950 rounded-xl shadow-2xl p-5 sm:p-8 max-w-5xl mx-auto space-y-4 text-xs sm:text-sm outline-none ring-1 ring-zinc-300"></div>
             </div>
         </div>
     </div>
@@ -6548,6 +6590,252 @@
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
             showToast('Файл отчёта (.doc) скачан для Word');
+        }
+
+        
+        // --- Отчёт по % качества знаний (структура 1796666069.xls) ---
+        function buildQualityRowsData(qNum, subjFilter) {
+            const classes = Array.from(new Set(['7Б', '6В', '6Г', '5В', ...Object.keys(state.rosters || {})]));
+            const classRows = [];
+
+            classes.forEach(cls => {
+                const students = state.rosters[cls] || [];
+                const total = students.length;
+                const subjList = subjFilter && subjFilter !== 'ALL'
+                    ? (getSubjectsForClass(cls).includes(subjFilter) ? [subjFilter] : [])
+                    : getSubjectsForClass(cls);
+
+                let otlich = 0, khorosh = 0, troechn = 0, neusp = 0, neatt = 0;
+                let homeCnt = 0, exemptCnt = 0, arrivedCnt = 0;
+
+                students.forEach(st => {
+                    const marks = [];
+                    let hasAnyRecord = false;
+                    let absentCount = 0;
+
+                    subjList.forEach(subj => {
+                        const entries = computeQuarterEntries(cls, qNum, subj);
+                        const calc = calcStudentQuarterGrade(st.id, entries);
+                        if (entries.some(e => e.recMap && e.recMap[st.id])) {
+                            hasAnyRecord = true;
+                        }
+                        if (calc.absences > 0) absentCount += calc.absences;
+                        const numMark = Number(calc.mark);
+                        if (!isNaN(numMark) && numMark >= 2 && numMark <= 5) {
+                            marks.push(numMark);
+                        }
+                    });
+
+                    if (cls === '5В') homeCnt++;
+
+                    if (marks.length === 0) {
+                        if (hasAnyRecord && absentCount >= 3) neatt++;
+                        return;
+                    }
+
+                    const avg = marks.reduce((a, b) => a + b, 0) / marks.length;
+                    const minMark = Math.min(...marks);
+                    const rounded = Math.round(avg);
+
+                    if (minMark === 5) otlich++;
+                    else if (minMark >= 4 && rounded >= 4) khorosh++;
+                    else if (rounded >= 3) troechn++;
+                    else neusp++;
+                });
+
+                const kachPct = total > 0 ? Number((((otlich + khorosh) / total) * 100).toFixed(2)) : 0;
+                const gradeMatch = cls.match(/^(\d+)/);
+                const parallelKey = gradeMatch ? `${gradeMatch[1]} классы` : 'Прочие';
+
+                classRows.push({
+                    label: cls.toLowerCase(),
+                    rawClass: cls,
+                    parallelKey,
+                    total,
+                    otlich,
+                    khorosh,
+                    troechn,
+                    neusp,
+                    neatt,
+                    homeCnt,
+                    exemptCnt,
+                    arrivedCnt,
+                    kachPct
+                });
+            });
+
+            // Группировка по параллелям и подсчёт «Итого»
+            const finalRows = [];
+            const parallelOrder = Array.from(new Set(classRows.map(r => r.parallelKey)));
+            const totals = { total: 0, otlich: 0, khorosh: 0, troechn: 0, neusp: 0, neatt: 0, homeCnt: 0, exemptCnt: 0, arrivedCnt: 0 };
+
+            parallelOrder.forEach(pKey => {
+                const group = classRows.filter(r => r.parallelKey === pKey);
+                group.forEach(r => {
+                    finalRows.push({ ...r, isSummary: false });
+                    totals.total += r.total;
+                    totals.otlich += r.otlich;
+                    totals.khorosh += r.khorosh;
+                    totals.troechn += r.troechn;
+                    totals.neusp += r.neusp;
+                    totals.neatt += r.neatt;
+                    totals.homeCnt += r.homeCnt;
+                    totals.exemptCnt += r.exemptCnt;
+                    totals.arrivedCnt += r.arrivedCnt;
+                });
+
+                if (group.length > 1) {
+                    const pTot = group.reduce((s, x) => s + x.total, 0);
+                    const pOtl = group.reduce((s, x) => s + x.otlich, 0);
+                    const pKhor = group.reduce((s, x) => s + x.khorosh, 0);
+                    const pTroe = group.reduce((s, x) => s + x.troechn, 0);
+                    const pNeusp = group.reduce((s, x) => s + x.neusp, 0);
+                    const pNeatt = group.reduce((s, x) => s + x.neatt, 0);
+                    const pHome = group.reduce((s, x) => s + x.homeCnt, 0);
+                    const pEx = group.reduce((s, x) => s + x.exemptCnt, 0);
+                    const pArr = group.reduce((s, x) => s + x.arrivedCnt, 0);
+                    const pKach = pTot > 0 ? Number((((pOtl + pKhor) / pTot) * 100).toFixed(2)) : 0;
+
+                    finalRows.push({
+                        label: pKey,
+                        rawClass: pKey,
+                        parallelKey: pKey,
+                        total: pTot,
+                        otlich: pOtl,
+                        khorosh: pKhor,
+                        troechn: pTroe,
+                        neusp: pNeusp,
+                        neatt: pNeatt,
+                        homeCnt: pHome,
+                        exemptCnt: pEx,
+                        arrivedCnt: pArr,
+                        kachPct: pKach,
+                        isSummary: true
+                    });
+                }
+            });
+
+            const totalKach = totals.total > 0 ? Number((((totals.otlich + totals.khorosh) / totals.total) * 100).toFixed(2)) : 0;
+            finalRows.push({
+                label: 'Итого',
+                rawClass: 'Итого',
+                parallelKey: 'Итого',
+                ...totals,
+                kachPct: totalKach,
+                isSummary: true,
+                isTotal: true
+            });
+
+            return finalRows;
+        }
+
+        function openQualitySummaryReportModal() {
+            const qNum = state.reportsQuarter || 2;
+            const subjFilter = document.getElementById('reports-subject-filter')?.value || 'ALL';
+            const rows = buildQualityRowsData(qNum, subjFilter);
+
+            document.getElementById('quality-report-modal-title').textContent =
+                `Отчёт по качеству знаний • ${qNum} четверть${subjFilter !== 'ALL' ? ' • ' + subjFilter : ''}`;
+
+            const bodyRowsHtml = rows.map(r => {
+                const bgStyle = r.isTotal
+                    ? 'background:#fef3c7;font-weight:700;'
+                    : (r.isSummary ? 'background:#f3f4f6;font-weight:700;' : '');
+                return `
+                    <tr style="${bgStyle}">
+                        <td style="border:1px solid #444;padding:6px 8px;">${escapeHtml(r.label)}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.total}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.otlich}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.khorosh}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.troechn}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.neusp}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.neatt}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.homeCnt}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.exemptCnt}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.arrivedCnt}</td>
+                        <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.kachPct.toFixed(2)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const paper = document.getElementById('quality-report-paper');
+            paper.innerHTML = `
+                <div style="margin-bottom:10px;font-weight:700;font-size:14px;">
+                    Отчёт по успеваемости и % качества знаний (${qNum} четверть${subjFilter !== 'ALL' ? ', ' + escapeHtml(subjFilter) : ', все предметы'})
+                </div>
+                <div style="font-size:12px;color:#374151;margin-bottom:12px;">
+                    КГУ «ОШ № 48», г. Караганда • Педагог: Хомин Руслан Витальевич
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                    <thead>
+                        <tr style="background:#f9fafb;">
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 8px;text-align:left;">Класс</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">Всего</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">Отличники</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">Хорошисты</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">Троечники</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">Неуспевающие</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">Неаттестованные</th>
+                            <th colspan="3" style="border:1px solid #444;padding:6px 6px;text-align:center;">В том числе</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">% качества знаний</th>
+                        </tr>
+                        <tr style="background:#f9fafb;">
+                            <th style="border:1px solid #444;padding:5px 6px;text-align:center;">Домашнее обучение</th>
+                            <th style="border:1px solid #444;padding:5px 6px;text-align:center;">Освобождённые</th>
+                            <th style="border:1px solid #444;padding:5px 6px;text-align:center;">Вновь прибывшие</th>
+                        </tr>
+                    </thead>
+                    <tbody>${bodyRowsHtml}</tbody>
+                </table>
+            `;
+
+            const modal = document.getElementById('quality-report-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeQualitySummaryReportModal() {
+            const modal = document.getElementById('quality-report-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function copyQualityReportForExcel() {
+            const qNum = state.reportsQuarter || 2;
+            const subjFilter = document.getElementById('reports-subject-filter')?.value || 'ALL';
+            const rows = buildQualityRowsData(qNum, subjFilter);
+
+            const line1 = ['Класс', 'Всего', 'Отличники', 'Хорошисты', 'Троечники', 'Неуспевающие', 'Неаттестованные', 'В том числе', '', '', '% качества знаний'].join('\t');
+            const line2 = ['', '', '', '', '', '', '', 'Домашнее обучение', 'Освобождённые', 'Вновь прибывшие', ''].join('\t');
+            const dataLines = rows.map(r => [
+                r.label, r.total, r.otlich, r.khorosh, r.troechn, r.neusp, r.neatt,
+                r.homeCnt, r.exemptCnt, r.arrivedCnt, r.kachPct.toFixed(2)
+            ].join('\t'));
+
+            copyTextSafe([line1, line2, ...dataLines].join('\n'));
+            showToast('Таблица качества знаний скопирована для Excel (Ctrl+V)');
+        }
+
+        function downloadQualityReportXls() {
+            const paper = document.getElementById('quality-report-paper');
+            if (!paper) return;
+            const qNum = state.reportsQuarter || 2;
+            const xlsHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><style>table{border-collapse:collapse;}td,th{border:1px solid #000;padding:4px 6px;}</style></head>
+<body>${paper.innerHTML}</body></html>`;
+            const blob = new Blob([xlsHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Kachestvo_znaniy_${qNum}chetvert.xls`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Отчёт по качеству знаний (.xls) скачан');
         }
 
         // --- Годовые оценки ---
