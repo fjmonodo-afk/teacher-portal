@@ -4259,8 +4259,22 @@
         function applyGradeOrAttendanceToJournal(targetLesson, dateISO, tokenName, tokenVal) {
             const cls = targetLesson.className;
             const roster = state.rosters[cls] || [];
-            const q = tokenName.toLowerCase().trim();
-            const student = roster.find(s => s.name.toLowerCase().includes(q));
+            const q = String(tokenName || '')
+                .toLowerCase()
+                .replace(/^(?:ученик(?:у|а)?|оценк[аиуе]?|баллы?|в\s*журнал|журнал)\s+/i, '')
+                .replace(/[,:;\-]+$/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            let student = null;
+            if (q) {
+                student = roster.find(s => s.name.toLowerCase().startsWith(q))
+                    || roster.find(s => s.name.toLowerCase().includes(q));
+                if (!student && q.includes(' ')) {
+                    const parts = q.split(' ').filter(Boolean);
+                    student = roster.find(s => parts.every(p => s.name.toLowerCase().includes(p)));
+                }
+            }
             if (!student) return { matched: false, name: tokenName };
 
             const jKey = getJournalKey(dateISO, targetLesson.id);
@@ -4498,12 +4512,18 @@
                 };
             }
 
-            if (/\b(оценк|балл|журнал|посещ|был|присутств)/i.test(lower) || /[,;]\s*[А-ЯЁа-яёA-Za-z]+\s+\d+/.test(payload)) {
-                const items = payload.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+            const looksLikeJournalCmd = /\b(оценк[аиуе]?|баллы?|в\s*журнал|журнал|посещ|был|присутств)\b/i.test(lower)
+                || /(?:^|[,;\n])\s*[А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ.]+\s*[-–—:=]?\s*\d+(?:[.,]\d+)?/i.test(payload);
+
+            if (looksLikeJournalCmd) {
+                const cleanedPayload = payload
+                    .replace(/^(?:оценк[аиуе]?|баллы?|в\s*журнал|журнал)\s*[:\-–—]?\s*/i, '')
+                    .trim();
+                const items = cleanedPayload.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
                 const applied = [];
                 const skipped = [];
                 items.forEach(chunk => {
-                    const m = chunk.match(/^(.+?)\s+[-–—:=]?\s*(\d+(?:[.,]\d+)?|н|оп\.?|опозд)$/i);
+                    const m = chunk.match(/^([А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ\s.]+?)\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н|оп\.?|опозд)$/i);
                     if (m) {
                         const resItem = applyGradeOrAttendanceToJournal(targetLesson, dateISO, m[1].trim(), m[2].trim());
                         if (resItem.matched) applied.push(resItem.summary);
@@ -4514,13 +4534,20 @@
                 });
                 if (applied.length > 0) {
                     saveState();
+                    if (state.activeJournalContext && state.activeJournalContext.className === targetLesson.className && state.activeJournalContext.dateISO === dateISO) {
+                        renderJournalModalContent();
+                    }
                     renderAll();
-                    const skipNote = skipped.length > 0 ? `\nНе распознано/не найдено: ${skipped.join(', ')}` : '';
+                    const skipNote = skipped.length > 0 ? `\nНе найдено в списке ${targetLesson.className}: ${skipped.join(', ')}` : '';
                     return {
                         ok: true,
                         reply: `Внёс в журнал (${targetLesson.className}, ${dateDisplay}):\n✅ ${applied.join(', ')}${skipNote}`
                     };
                 }
+                return {
+                    ok: false,
+                    reply: `Не нашёл учеников в классе ${targetLesson.className} по запросу «${cleanedPayload}». Проверьте написание фамилии или откройте «Журнал → Список».`
+                };
             }
 
             const noteKey = getMaterialsKey(dateISO, targetLesson.id);
