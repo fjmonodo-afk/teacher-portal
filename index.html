@@ -7046,4 +7046,293 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     }
   }
 </script>
-<!-- === /CLOUD SYNC & GOOGLE DRIVE FILES DOCK === --></body></html>
+<!-- === /CLOUD SYNC & GOOGLE DRIVE FILES DOCK === --><!-- === CUSTOM SCORE MODE FOR SOP & SOCH === -->
+<style>
+  #sor-soch-bar {
+    display: none;
+    margin: 10px 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #271b12;
+    border: 1px solid #f59e0b;
+    color: #fef3c7;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  #sor-soch-bar.active {
+    display: flex;
+  }
+  #sor-soch-bar input[type="number"] {
+    width: 76px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 1px solid #d97706;
+    background: #14110f;
+    color: #fff;
+    font-weight: 700;
+  }
+  .sor-chip {
+    background: #f59e0b;
+    color: #111827;
+    border: 0;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sor-score-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #18181b;
+    border: 1px solid #52525b;
+    border-radius: 8px;
+    padding: 4px 8px;
+  }
+  .sor-score-input {
+    width: 64px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid #f59e0b;
+    background: #09090b;
+    color: #fbbf24;
+    font-weight: 700;
+    text-align: center;
+  }
+  .sor-score-max {
+    font-size: 12px;
+    color: #a1a1aa;
+  }
+  .sor-score-pct {
+    font-size: 11px;
+    color: #34d399;
+    min-width: 42px;
+    text-align: right;
+  }
+</style>
+
+<script>
+(function () {
+  const STORAGE_PREFIX = 'portal_sor_soch_cfg_';
+  const SCORES_PREFIX = 'portal_sor_soch_scores_';
+
+  function getLessonContextKey() {
+    const text = (document.body.innerText || '');
+    const dateMatch = text.match(/\b\d{2}\.\d{2}\.\d{4}\b/);
+    const lessonMatch = text.match(/Урок\s*№?\s*\d+/i);
+    const classMatch = text.match(/\b[5-9][А-Яа-яA-Za-z]\b/);
+    const datePart = dateMatch ? dateMatch[0] : 'no-date';
+    const lessonPart = lessonMatch ? lessonMatch[0].replace(/\s+/g, '') : 'no-lesson';
+    const classPart = classMatch ? classMatch[0].toUpperCase() : 'no-class';
+    return `${classPart}_${datePart}_${lessonPart}`;
+  }
+
+  function detectSorSochInDom() {
+    const modalOrJournal = document.querySelector('[class*="journal"], [id*="journal"], .modal, [role="dialog"]') || document.body;
+    const headerText = (modalOrJournal.innerText || '').slice(0, 600);
+    return /(^|\W)(СОР|СОЧ)(\W|$)/i.test(headerText);
+  }
+
+  function loadConfig(key) {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_PREFIX + key) || 'null') || { enabled: false, maxScore: 20 };
+    } catch (_) {
+      return { enabled: false, maxScore: 20 };
+    }
+  }
+
+  function saveConfig(key, cfg) {
+    localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(cfg));
+  }
+
+  function loadScores(key) {
+    try {
+      return JSON.parse(localStorage.getItem(SCORES_PREFIX + key) || '{}');
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveScores(key, scores) {
+    localStorage.setItem(SCORES_PREFIX + key, JSON.stringify(scores));
+  }
+
+  function ensureControlBar() {
+    let bar = document.getElementById('sor-soch-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'sor-soch-bar';
+      bar.innerHTML = `
+        <strong>Режим СОР / СОЧ:</strong>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="sor-mode-toggle"> Настраиваемый балл
+        </label>
+        <span>Макс. балл:</span>
+        <input type="number" id="sor-max-input" min="1" max="200" step="0.5" value="20">
+        <button type="button" class="sor-chip" data-max="15">15</button>
+        <button type="button" class="sor-chip" data-max="20">20</button>
+        <button type="button" class="sor-chip" data-max="25">25</button>
+        <button type="button" class="sor-chip" data-max="30">30</button>
+        <span id="sor-context-label" style="margin-left:auto;font-size:11px;color:#fcd34d;"></span>
+      `;
+      document.body.prepend(bar);
+    }
+
+    const journalContainer = Array.from(document.querySelectorAll('div, section')).find(el =>
+      /Журнал:/i.test(el.innerText || '') && el.querySelectorAll('button').length > 10
+    );
+    if (journalContainer && bar.parentElement !== journalContainer) {
+      journalContainer.insertBefore(bar, journalContainer.firstChild.nextSibling || null);
+    }
+
+    const key = getLessonContextKey();
+    let cfg = loadConfig(key);
+    if (!localStorage.getItem(STORAGE_PREFIX + key) && detectSorSochInDom()) {
+      cfg.enabled = true;
+      saveConfig(key, cfg);
+    }
+
+    bar.classList.toggle('active', Boolean(journalContainer || cfg.enabled));
+    const toggle = document.getElementById('sor-mode-toggle');
+    const maxInput = document.getElementById('sor-max-input');
+    const ctxLabel = document.getElementById('sor-context-label');
+
+    toggle.checked = Boolean(cfg.enabled);
+    maxInput.value = cfg.maxScore;
+    ctxLabel.textContent = `Урок: ${key}`;
+
+    toggle.onchange = () => {
+      cfg.enabled = toggle.checked;
+      saveConfig(key, cfg);
+      applyScoreInputs(key, cfg);
+    };
+
+    maxInput.oninput = () => {
+      const val = parseFloat(maxInput.value);
+      if (!isNaN(val) && val > 0) {
+        cfg.maxScore = val;
+        saveConfig(key, cfg);
+        applyScoreInputs(key, cfg);
+      }
+    };
+
+    bar.querySelectorAll('.sor-chip').forEach(btn => {
+      btn.onclick = () => {
+        const val = parseFloat(btn.getAttribute('data-max'));
+        cfg.maxScore = val;
+        cfg.enabled = true;
+        toggle.checked = true;
+        maxInput.value = val;
+        saveConfig(key, cfg);
+        applyScoreInputs(key, cfg);
+      };
+    });
+
+    applyScoreInputs(key, cfg);
+  }
+
+  function applyScoreInputs(key, cfg) {
+    const scores = loadScores(key);
+    // Ищем строки учеников, где есть сетка кнопок 1..10
+    const rows = Array.from(document.querySelectorAll('div, tr')).filter(row => {
+      const btns = Array.from(row.querySelectorAll('button')).map(b => (b.textContent || '').trim());
+      return ['1', '2', '3', '4', '5', '10'].every(n => btns.includes(n)) && row.querySelectorAll('button').length >= 10;
+    });
+
+    rows.forEach((row, idx) => {
+      const studentName = (row.innerText || '').split('\n')[0].trim() || `student_${idx}`;
+      const existingCustom = row.querySelector('.sor-score-box');
+      const scaleButtons = Array.from(row.querySelectorAll('button')).filter(b =>
+        /^(10|[1-9])$/.test((b.textContent || '').trim())
+      );
+
+      if (!cfg.enabled) {
+        if (existingCustom) existingCustom.remove();
+        scaleButtons.forEach(b => (b.style.display = ''));
+        return;
+      }
+
+      scaleButtons.forEach(b => (b.style.display = 'none'));
+      if (existingCustom) {
+        const inp = existingCustom.querySelector('.sor-score-input');
+        const maxEl = existingCustom.querySelector('.sor-score-max');
+        const pctEl = existingCustom.querySelector('.sor-score-pct');
+        inp.max = cfg.maxScore;
+        maxEl.textContent = `/ ${cfg.maxScore}`;
+        updatePct(inp.value, cfg.maxScore, pctEl);
+        return;
+      }
+
+      const box = document.createElement('div');
+      box.className = 'sor-score-box';
+
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.className = 'sor-score-input';
+      inp.min = '0';
+      inp.max = String(cfg.maxScore);
+      inp.step = '0.5';
+      inp.placeholder = 'Балл';
+      if (scores[studentName] !== undefined && scores[studentName] !== '') {
+        inp.value = scores[studentName];
+      }
+
+      const maxEl = document.createElement('span');
+      maxEl.className = 'sor-score-max';
+      maxEl.textContent = `/ ${cfg.maxScore}`;
+
+      const pctEl = document.createElement('span');
+      pctEl.className = 'sor-score-pct';
+      updatePct(inp.value, cfg.maxScore, pctEl);
+
+      inp.oninput = () => {
+        let v = parseFloat(inp.value);
+        if (inp.value === '') {
+          delete scores[studentName];
+          saveScores(key, scores);
+          updatePct('', cfg.maxScore, pctEl);
+          return;
+        }
+        if (isNaN(v)) return;
+        if (v < 0) v = 0;
+        if (v > cfg.maxScore) v = cfg.maxScore;
+        inp.value = String(v);
+        scores[studentName] = v;
+        saveScores(key, scores);
+        updatePct(v, cfg.maxScore, pctEl);
+      };
+
+      box.appendChild(inp);
+      box.appendChild(maxEl);
+      box.appendChild(pctEl);
+
+      const commentInput = row.querySelector('input[placeholder*="Комментар"], textarea');
+      if (commentInput && commentInput.parentElement) {
+        commentInput.parentElement.insertBefore(box, commentInput);
+      } else {
+        row.appendChild(box);
+      }
+    });
+  }
+
+  function updatePct(val, maxScore, el) {
+    const num = parseFloat(val);
+    if (isNaN(num) || !maxScore) {
+      el.textContent = '—';
+      return;
+    }
+    const pct = Math.round((num / maxScore) * 100);
+    el.textContent = `${pct}%`;
+  }
+
+  const obs = new MutationObserver(() => ensureControlBar());
+  obs.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('DOMContentLoaded', ensureControlBar);
+  setTimeout(ensureControlBar, 500);
+})();
+</script>
+<!-- === /CUSTOM SCORE MODE FOR SOP & SOCH === --></body></html>
