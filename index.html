@@ -4461,6 +4461,25 @@
                 payload = text.slice(colonIdx + 1).trim();
             }
 
+            if (/^(очисти|сбрось|удали\s+оценки)\s+(?:журнал|оценки)/i.test(lower) || (/очист/i.test(lower) && /журнал/i.test(lower))) {
+                const dayLessons = state.lessons.filter(l => Number(l.day) === dayId);
+                let target = null;
+                if (startTime) target = dayLessons.find(l => l.start === startTime);
+                if (!target && className) target = dayLessons.find(l => l.className.toUpperCase() === className);
+                if (!target && dayLessons.length === 1) target = dayLessons[0];
+                if (!target) {
+                    return { handled: true, ok: false, reply: `Укажите класс для очистки журнала на ${dateDisplay}.` };
+                }
+                const jKey = getJournalKey(dateISO, target.id);
+                delete state.journalRecords[jKey];
+                saveState();
+                if (state.activeJournalContext && state.activeJournalContext.className === target.className && state.activeJournalContext.dateISO === dateISO) {
+                    renderJournalModalContent();
+                }
+                renderAll();
+                return { handled: true, ok: true, reply: `Очистил все оценки и отметки в журнале (${target.className}, ${dateDisplay}).` };
+            }
+
             if (/^(удали|убери|отмени)(?=$|[^А-Яа-яЁё])/i.test(lower)) {
                 const dayLessons = state.lessons.filter(l => Number(l.day) === dayId);
                 let target = null;
@@ -4694,8 +4713,25 @@
             renderAssistantAttachmentsBar();
             renderAssistantMessages();
 
-            // Сначала пробуем выполнить быструю локальную команду, если нет фото
+            // 1) Локальная обработка текстовых команд (включая многострочные с разными датами)
             if (imgs.length === 0) {
+                const rawLines = val.split(/\n+/).map(s => s.trim()).filter(Boolean);
+                if (rawLines.length > 1 && rawLines.filter(l => parseRussianDateFromText(l)).length >= 2) {
+                    const replies = [];
+                    let anyOk = false;
+                    for (const line of rawLines) {
+                        const r = parseAssistantCommand(line);
+                        if (r.ok) anyOk = true;
+                        if (r.reply) replies.push(r.reply);
+                    }
+                    if (anyOk) {
+                        assistantHistory.push({ role: 'bot', text: replies.join('\n\n') });
+                        renderAssistantMessages();
+                        showToast('Оценки распределены по датам');
+                        return;
+                    }
+                }
+
                 const res = parseAssistantCommand(val);
                 if (res.handled && res.ok) {
                     assistantHistory.push({ role: 'bot', text: res.reply });
@@ -4703,7 +4739,6 @@
                     showToast('Помощник обновил данные');
                     return;
                 }
-                // Если дата/день указаны явно, но ученик/урок не найден — показываем точную подсказку
                 if (res.handled && !res.ok && !/помоги|составь|придумай|объясни|как\s/i.test(val)) {
                     assistantHistory.push({ role: 'bot', text: res.reply });
                     renderAssistantMessages();
@@ -4711,9 +4746,9 @@
                 }
             }
 
-            // Для свободных запросов, генерации заданий или фото обращаемся к ИИ-движку
+            // 2) Обработка через ИИ (фото таблицы оценок, свободные запросы)
             if (sendBtn) sendBtn.disabled = true;
-            assistantHistory.push({ role: 'bot', text: imgs.length > 0 ? 'Изучаю фото и вношу данные...' : 'Обрабатываю запрос через ИИ...' });
+            assistantHistory.push({ role: 'bot', text: imgs.length > 0 ? 'Изучаю фото и распределяю данные по датам...' : 'Обрабатываю запрос через ИИ...' });
             renderAssistantMessages();
 
             const rosterHint = Object.entries(state.rosters || {})
@@ -4724,11 +4759,16 @@
                 'Ты умный помощник учителя в портале расписания и журнала (КГУ «ОШ № 48»).',
                 `Списки учеников по классам: ${rosterHint}.`,
                 `Текущая выбранная неделя начинается в понедельник: ${state.selectedMonday ? toInputDateValue(state.selectedMonday) : ''}.`,
-                'Если пользователь просит внести оценки, пропуски (Н), задание/ДЗ, заметку или урок (текстом или по фото), в конце ответа обязательно добавь одну строку формата:',
-                'КОМАНДА: В понедельник 7Б оценки: Фамилия 8, Фамилия2 Н',
-                'или КОМАНДА: В понедельник 7Б задание в журнал: текст задания',
-                'или КОМАНДА: В среду 6В заметка: текст заметки',
-                'Если пользователь просит придумать задание, упражнение или ответить на вопрос — ответь кратко и по делу на русском языке.'
+                'ВАЖНО ПРО ДАТЫ: Если на фото или в тексте оценки/пропуски относятся к РАЗНЫМ датам (например, столбцы таблицы журнала с датами 02.12, 04.12, 07.12 и т.д.), НИКОГДА не сваливай их в одну дату!',
+                'Для КАЖДОЙ отдельной даты выведи свою отдельную строку в конце ответа строго в формате:',
+                'КОМАНДА: 02.12.2026 7Б оценки: Фамилия 8, Фамилия2 Н',
+                'КОМАНДА: 04.12.2026 7Б оценки: Фамилия 9, Фамилия3 10',
+                'Если нужно внести задание или заметку:',
+                'КОМАНДА: 08.12.2026 7Б задание в журнал: текст задания',
+                'КОМАНДА: 09.12.2026 6В заметка: текст заметки',
+                'Если нужно очистить ошибочные оценки за дату:',
+                'КОМАНДА: Очисти журнал 07.12.2026 7Б',
+                'Используй точные фамилии из списка класса. Отвечай кратко и по делу на русском языке.'
             ].join('\n');
 
             const parts = [];
@@ -4737,7 +4777,7 @@
                     parts.push({ inlineData: { mimeType: im.mimeType, data: im.base64 } });
                 }
             });
-            parts.push({ text: val || 'Прочитай фото и помоги внести данные в журнал или расписание.' });
+            parts.push({ text: val || 'Прочитай фото и разнеси оценки/пропуски строго по их датам в журнал.' });
 
             let botReply = '';
             try {
@@ -4753,12 +4793,21 @@
                 const data = await resp.json();
                 if (data && data.ok && data.text) {
                     botReply = data.text.trim();
-                    const cmdMatch = botReply.match(/КОМАНДА:\s*(.+)$/im);
-                    if (cmdMatch && cmdMatch[1]) {
-                        const appliedRes = parseAssistantCommand(cmdMatch[1].trim());
-                        if (appliedRes && appliedRes.ok) {
-                            botReply = botReply.replace(/КОМАНДА:\s*.+$/im, '').trim() + `\n\n${appliedRes.reply}`;
-                            showToast('Данные внесены в портал');
+                    const cmdMatches = Array.from(botReply.matchAll(/^КОМАНДА:\s*(.+)$/gim));
+                    if (cmdMatches.length > 0) {
+                        const appliedReplies = [];
+                        for (const m of cmdMatches) {
+                            const cmdText = (m[1] || '').trim();
+                            if (!cmdText) continue;
+                            const appliedRes = parseAssistantCommand(cmdText);
+                            if (appliedRes && appliedRes.reply) {
+                                appliedReplies.push(appliedRes.reply);
+                            }
+                        }
+                        const cleanBody = botReply.replace(/^КОМАНДА:\s*.+$/gim, '').replace(/\n{3,}/g, '\n\n').trim();
+                        if (appliedReplies.length > 0) {
+                            botReply = (cleanBody ? cleanBody + '\n\n' : '') + appliedReplies.join('\n');
+                            showToast(`Выполнено команд: ${appliedReplies.length}`);
                         }
                     }
                 } else {
