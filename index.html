@@ -6800,85 +6800,137 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
 <!-- === CLOUD SYNC & GOOGLE DRIVE FILES DOCK === -->
 <style>
-  #cloud-dock {
+  #cloud-wrap {
     position: fixed;
-    right: 0;
-    bottom: 18px;
-    z-index: 9999;
-    display: flex;
-    flex-wrap: nowrap;
-    width: max-content;
-    max-width: calc(100vw - 24px);
-    gap: 8px;
-    align-items: center;
-    background: #1e293b;
-    color: #f8fafc;
-    padding: 10px 14px 10px 36px;
-    border-radius: 12px 0 0 12px;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    right: 12px;
+    bottom: 64px;
+    z-index: 99999;
     font-family: system-ui, -apple-system, sans-serif;
     font-size: 13px;
-    transform: translateX(calc(100% - 44px));
-    transition: transform 0.22s ease, opacity 0.22s ease;
-    opacity: 0.92;
   }
-  #cloud-dock:hover,
-  #cloud-dock:focus-within {
-    transform: translateX(0);
-    opacity: 1;
+  #cloud-toggle {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 999px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
   }
-  .cloud-tab-hint {
+  #cloud-panel {
+    display: none;
     position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 15px;
-    line-height: 1;
-    user-select: none;
-    pointer-events: none;
+    right: 0;
+    bottom: 44px;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 12px;
+    padding: 10px;
+    width: 220px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    flex-direction: column;
+    gap: 8px;
   }
-  #cloud-dock button {
+  #cloud-wrap:hover #cloud-panel,
+  #cloud-panel.open {
+    display: flex;
+  }
+  #cloud-panel button {
     border: 0;
     border-radius: 8px;
-    padding: 7px 11px;
+    padding: 8px 10px;
     cursor: pointer;
     font-weight: 600;
     font-size: 12px;
-    transition: opacity 0.15s;
-    white-space: nowrap;
+    text-align: left;
   }
-  #cloud-dock button:hover {
-    opacity: 0.9;
-  }
-  .btn-save {
-    background: #10b981;
-    color: #fff;
-  }
-  .btn-load {
-    background: #3b82f6;
-    color: #fff;
-  }
-  .btn-files {
-    background: #f59e0b;
-    color: #111827;
-  }
+  .btn-save { background: #10b981; color: #fff; }
+  .btn-load { background: #3b82f6; color: #fff; }
+  .btn-files { background: #f59e0b; color: #111827; }
   #cloud-status {
     font-size: 11px;
     color: #cbd5e1;
-    max-width: 160px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    word-break: break-word;
   }
+  #drive-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    background: rgba(15, 23, 42, 0.7);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #drive-modal.open { display: flex; }
+  .drive-box {
+    background: #ffffff;
+    color: #0f172a;
+    width: min(760px, 100%);
+    max-height: 82vh;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  }
+  .drive-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .drive-search {
+    flex: 1;
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .drive-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .drive-group h4 { margin: 0 0 6px; font-size: 13px; color: #334155; }
+  .drive-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 5px;
+    text-decoration: none;
+    color: #0f172a;
+    font-size: 13px;
+  }
+  .drive-item:hover { background: #f8fafc; }
 </style>
 
-<div id="cloud-dock" tabindex="0">
-  <span class="cloud-tab-hint" title="Облако и Диск">☁️</span>
-  <button class="btn-save" onclick="cloudSave()">Сохранить в облако</button>
-  <button class="btn-load" onclick="cloudLoad()">Загрузить из облака</button>
-  <button class="btn-files" onclick="openDriveModal()">Файлы Диска</button>
-  <span id="cloud-status">Готово</span>
+<div id="cloud-wrap">
+  <div id="cloud-panel">
+    <button class="btn-save" onclick="cloudSave()">☁️ Сохранить в облако</button>
+    <button class="btn-load" onclick="cloudLoad()">⬇️ Загрузить из облака</button>
+    <button class="btn-files" onclick="openDriveModal()">📁 Файлы Диска</button>
+    <div id="cloud-status">Готово</div>
+  </div>
+  <button id="cloud-toggle" onclick="document.getElementById('cloud-panel').classList.toggle('open')">☁️ Облако</button>
 </div>
+
+<div id="drive-modal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="drive-box">
+    <div class="drive-head">
+      <strong>Google Диск • «Школа»</strong>
+      <input id="drive-filter" class="drive-search" placeholder="Поиск файла..." oninput="renderDriveList()">
+      <button onclick="loadDriveFiles(true)" style="background:#e2e8f0;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;">Обновить</button>
+      <button onclick="document.getElementById('drive-modal').classList.remove('open')" style="background:#fee2e2;color:#991b1b;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;">✕</button>
+    </div>
     <div id="drive-list" class="drive-body">Загрузка списка файлов...</div>
   </div>
 </div>
@@ -6889,7 +6941,18 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
   let cachedDriveFolders = [];
 
   function setCloudStatus(text) {
-    document.getElementById('cloud-status').textContent = text;
+    const el = document.getElementById('cloud-status');
+    if (el) el.textContent = text;
+  }
+
+  async function fetchWithTimeout(url, options = {}, ms = 15000) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms);
+    try {
+      return await fetch(url, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(t);
+    }
   }
 
   async function cloudSave() {
@@ -6900,7 +6963,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         const k = localStorage.key(i);
         dump[k] = localStorage.getItem(k);
       }
-      const res = await fetch(CLOUD_API_URL, {
+      const res = await fetchWithTimeout(CLOUD_API_URL, {
         method: 'POST',
         body: JSON.stringify({ token: CLOUD_TOKEN, payload: JSON.stringify(dump) })
       });
@@ -6908,7 +6971,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       if (!json.ok) throw new Error(json.error || 'Ошибка сохранения');
       setCloudStatus('Сохранено в ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
     } catch (e) {
-      setCloudStatus('Ошибка: ' + e.message);
+      setCloudStatus('Ошибка: ' + (e.name === 'AbortError' ? 'Таймаут ответа' : e.message));
     }
   }
 
@@ -6916,7 +6979,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     setCloudStatus('Загрузка...');
     try {
       const url = `${CLOUD_API_URL}?action=load&token=${encodeURIComponent(CLOUD_TOKEN)}`;
-      const res = await fetch(url);
+      const res = await fetchWithTimeout(url);
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Ошибка загрузки');
       if (!json.data) {
@@ -6928,7 +6991,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       setCloudStatus('Загружено, обновляю...');
       setTimeout(() => location.reload(), 500);
     } catch (e) {
-      setCloudStatus('Ошибка: ' + e.message);
+      setCloudStatus('Ошибка: ' + (e.name === 'AbortError' ? 'Таймаут ответа' : e.message));
     }
   }
 
@@ -6942,13 +7005,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     box.textContent = 'Загрузка файлов с Google Диска...';
     try {
       const url = `${CLOUD_API_URL}?action=files&token=${encodeURIComponent(CLOUD_TOKEN)}`;
-      const res = await fetch(url);
+      const res = await fetchWithTimeout(url);
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Не удалось получить файлы');
       cachedDriveFolders = json.folders || [];
       renderDriveList();
     } catch (e) {
-      box.textContent = 'Ошибка загрузки файлов: ' + e.message;
+      box.textContent = 'Ошибка загрузки файлов: ' + (e.name === 'AbortError' ? 'Превышено время ожидания ответа Apps Script' : e.message);
     }
   }
 
