@@ -267,6 +267,12 @@
                     </button>
                 </div>
 
+                <!-- Кнопка режима «Только сегодня» (удобно с телефона) -->
+                <button type="button" id="only-today-btn" onclick="toggleOnlyToday()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-800 bg-neutral-950 hover:bg-neutral-800 text-zinc-300 text-sm font-semibold transition" title="Показать только уроки на сегодня">
+                    <i data-lucide="calendar-check" class="w-4 h-4 text-amber-400"></i>
+                    <span>Только сегодня</span>
+                </button>
+
                 <!-- Переключатель показа окон -->
                 <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-neutral-950 hover:bg-neutral-800 px-3 py-2 rounded-xl border border-zinc-800 transition">
                     <input type="checkbox" id="toggle-gaps" checked onchange="toggleShowGaps(this.checked)" class="rounded accent-amber-400 w-4 h-4">
@@ -511,9 +517,9 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="saveCurrentChatToMemory()" class="px-2.5 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 text-xs font-bold transition flex items-center gap-1" title="Зафиксировать выводы беседы в память">
+                        <button type="button" id="ai-save-memory-btn" onclick="saveCurrentChatToMemory()" class="px-2.5 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 text-xs font-bold transition flex items-center gap-1" title="Сжать выводы беседы через ИИ и сохранить в память">
                             <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
-                            <span class="hidden sm:inline">Запомнить итог</span>
+                            <span id="ai-save-memory-label" class="hidden sm:inline">Запомнить итог</span>
                         </button>
                         <button type="button" onclick="resetAiCoachChat()" class="p-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-zinc-400 hover:text-white border border-zinc-700 transition" title="Новый диалог">
                             <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
@@ -959,6 +965,20 @@
                         <span>Раздаточный материал / Карточки / Текст для работы</span>
                     </label>
                     <textarea id="mat-handouts" rows="6" placeholder="Вставьте сюда текст карточек для распечатки, словарный диктант, вопросы для анализа текста или ссылку на Google Диск с раздаткой..." class="w-full rounded-xl border border-zinc-700 bg-neutral-900 text-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed focus:ring-2 focus:ring-amber-400 outline-none resize-y min-h-[130px]"></textarea>
+                </div>
+
+                <div class="bg-neutral-950/90 border border-emerald-500/25 rounded-xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="mat-goals" class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                            <span>Цели урока / КСП (учитываются ИИ-методистом)</span>
+                        </label>
+                        <button type="button" onclick="sendLessonGoalsToAi()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 inline-flex items-center gap-1 transition">
+                            <i data-lucide="sparkles" class="w-3 h-3"></i>
+                            <span>Обсудить с ИИ</span>
+                        </button>
+                    </div>
+                    <textarea id="mat-goals" rows="3" placeholder="Вставьте цели обучения и критерии успеха из КСП — ИИ-методист подберёт задания и рефлексию строго под них..." class="w-full rounded-xl border border-zinc-700 bg-neutral-900 text-zinc-100 px-3.5 py-2 text-xs sm:text-sm leading-relaxed focus:ring-2 focus:ring-amber-400 outline-none resize-y"></textarea>
                 </div>
 
                 <div class="bg-neutral-950/90 border border-zinc-800 rounded-xl p-3.5 space-y-2">
@@ -1849,8 +1869,11 @@
             sorSochConfigs: {},
             lessonMaterials: {},
             lessonNotesByDate: {},
+            completedByDate: {},
             ktpOffsets: {},
             notesMigratedToDate: false,
+            completedMigratedToDate: false,
+            onlyToday: false,
             journalTab: 'lesson',
             bellEnabled: false,
             driveFiles: [],
@@ -1897,8 +1920,10 @@
                     state.sorSochConfigs = parsed.sorSochConfigs || {};
                     state.lessonMaterials = parsed.lessonMaterials || {};
                     state.lessonNotesByDate = parsed.lessonNotesByDate || {};
+                    state.completedByDate = parsed.completedByDate || {};
                     state.ktpOffsets = parsed.ktpOffsets || {};
                     state.notesMigratedToDate = Boolean(parsed.notesMigratedToDate);
+                    state.completedMigratedToDate = Boolean(parsed.completedMigratedToDate);
                     state.bellEnabled = Boolean(parsed.bellEnabled);
                     state.driveFiles = Array.isArray(parsed.driveFiles) && parsed.driveFiles.length > 0
                         ? parsed.driveFiles
@@ -1954,6 +1979,23 @@
                 state.notesMigratedToDate = true;
                 if (migratedAny) saveState();
             }
+
+            // Однократная миграция отметок «Урок проведён» на даты текущей недели
+            if (!state.completedMigratedToDate) {
+                const curMon = getMondayOfWeek(new Date());
+                let migratedComp = false;
+                state.lessons.forEach(l => {
+                    if (l.completed) {
+                        const dObj = getDateForDayOfWeek(curMon, l.day);
+                        const cKey = getMaterialsKey(toInputDateValue(dObj), l.id);
+                        state.completedByDate[cKey] = true;
+                        l.completed = false;
+                        migratedComp = true;
+                    }
+                });
+                state.completedMigratedToDate = true;
+                if (migratedComp) saveState();
+            }
         }
 
         function saveState() {
@@ -1965,8 +2007,10 @@
                     sorSochConfigs: state.sorSochConfigs,
                     lessonMaterials: state.lessonMaterials,
                     lessonNotesByDate: state.lessonNotesByDate,
+                    completedByDate: state.completedByDate,
                     ktpOffsets: state.ktpOffsets,
                     notesMigratedToDate: state.notesMigratedToDate,
+                    completedMigratedToDate: state.completedMigratedToDate,
                     bellEnabled: state.bellEnabled,
                     driveFiles: state.driveFiles,
                     aiReflections: state.aiReflections,
@@ -2221,7 +2265,10 @@
 
             const filtered = getFilteredLessons();
             const totalCount = filtered.length;
-            const completedCount = filtered.filter(l => l.completed).length;
+            const completedCount = filtered.filter(l => {
+                const dDate = getDateForDayOfWeek(state.selectedMonday, l.day);
+                return isLessonCompletedForDate(l, toInputDateValue(dDate));
+            }).length;
             const homeCount = filtered.filter(l => l.shift === 'home').length;
 
             let sumCount = 0;
@@ -2282,9 +2329,29 @@
             const todayStr = toInputDateValue(now);
             const currentMins = now.getHours() * 60 + now.getMinutes();
 
-            let gridHtml = '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-5">';
+            const jsToday = now.getDay();
+            let daysToRender = DAYS_CONFIG;
+            if (state.onlyToday) {
+                if (jsToday >= 1 && jsToday <= 5) {
+                    daysToRender = DAYS_CONFIG.filter(d => d.id === jsToday);
+                } else {
+                    container.innerHTML = `
+                        <div class="max-w-xl mx-auto bg-neutral-900 border border-zinc-800 rounded-2xl p-8 text-center space-y-3">
+                            <div class="text-3xl">☕</div>
+                            <div class="text-base font-bold text-white">Сегодня выходной — уроков по расписанию нет</div>
+                            <p class="text-xs text-zinc-400">Можно переключиться на полную неделю, чтобы подготовиться к понедельнику.</p>
+                            <button type="button" onclick="toggleOnlyToday()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-bold transition">Показать всю неделю</button>
+                        </div>
+                    `;
+                    return;
+                }
+            }
 
-            DAYS_CONFIG.forEach(day => {
+            let gridHtml = state.onlyToday
+                ? '<div class="max-w-2xl mx-auto">'
+                : '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-5">';
+
+            daysToRender.forEach(day => {
                 const dayDate = getDateForDayOfWeek(state.selectedMonday, day.id);
                 const dateISO = toInputDateValue(dayDate);
                 const isToday = (dateISO === todayStr);
@@ -2346,7 +2413,10 @@
                         const startM = timeToMinutes(lesson.start);
                         const endM = timeToMinutes(lesson.end);
                         const isNow = isToday && currentMins >= startM && currentMins < endM;
+                        const isCompleted = isLessonCompletedForDate(lesson, dateISO);
+                        const isPastLesson = (dateISO < todayStr) || (isToday && currentMins >= endM);
                         const jStats = getLessonJournalSummary(dateISO, lesson.id, lesson.className);
+                        const needsJournalFill = (isCompleted || isPastLesson) && !jStats.hasData;
                         const matData = getLessonMaterials(dateISO, lesson.id);
                         const hasAnyMaterials = hasLessonMaterialsData(matData);
 
@@ -2355,7 +2425,7 @@
                             : `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-neutral-950 text-zinc-400 border border-zinc-800">${lesson.shift === '1' ? 'I смена' : 'II смена'} • ${lesson.number} ур.</span>`;
 
                         html += `
-                            <div class="rounded-xl border ${isNow ? 'border-red-500 ring-1 ring-red-500/60' : style.border} ${style.bg} border-l-4 ${style.accent} p-3.5 transition hover:shadow-lg ${lesson.completed ? 'opacity-65' : ''}">
+                            <div class="rounded-xl border ${isNow ? 'border-red-500 ring-1 ring-red-500/60' : style.border} ${style.bg} border-l-4 ${style.accent} p-3.5 transition hover:shadow-lg ${isCompleted ? 'opacity-65' : ''}">
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg ${style.badgeBg} ${style.badgeText} shadow-xs">
@@ -2392,9 +2462,10 @@
                                 ` : ''}
 
                                 <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-zinc-800/80">
-                                    <button onclick="openJournalModal('${lesson.id}', '${dateISO}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition ${jStats.hasData ? 'bg-amber-400 text-neutral-950' : 'bg-neutral-950 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35'}">
+                                    <button onclick="openJournalModal('${lesson.id}', '${dateISO}')" class="relative px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition ${jStats.hasData ? 'bg-amber-400 text-neutral-950' : 'bg-neutral-950 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35'}" title="${needsJournalFill ? 'Урок прошёл, а журнал ещё не заполнен' : 'Открыть журнал урока'}">
                                         <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
                                         <span>Журнал</span>
+                                        ${needsJournalFill ? '<span class="w-2 h-2 rounded-full bg-orange-400 pulse-ring" title="Журнал ещё не заполнен"></span>' : ''}
                                     </button>
 
                                     <div class="flex items-center gap-1">
@@ -2404,7 +2475,7 @@
                                         <button onclick="openAiCoachForLesson('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg bg-neutral-950 text-zinc-400 hover:text-red-400 border border-zinc-800 transition" title="Обсудить урок с ИИ-методистом">
                                             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                                         </button>
-                                        <button onclick="toggleComplete('${lesson.id}')" class="p-1.5 rounded-lg border transition ${lesson.completed ? 'bg-amber-400 text-neutral-950 border-amber-400' : 'bg-neutral-950 text-zinc-400 border-zinc-800 hover:text-amber-400'}" title="${lesson.completed ? 'Урок проведён' : 'Отметить как проведённый'}">
+                                        <button onclick="toggleComplete('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg border transition ${isCompleted ? 'bg-amber-400 text-neutral-950 border-amber-400' : 'bg-neutral-950 text-zinc-400 border-zinc-800 hover:text-amber-400'}" title="${isCompleted ? 'Урок проведён' : 'Отметить как проведённый'}">
                                             <i data-lucide="check" class="w-3.5 h-3.5"></i>
                                         </button>
                                         <button onclick="openLessonModal('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg bg-neutral-950 text-zinc-400 hover:text-amber-400 border border-zinc-800 transition" title="Заметка и настройки урока">
@@ -2577,11 +2648,13 @@
                             const style = getClassStyle(lesson.className);
                             const ktpInfo = getLessonKtpInfo(lesson, dDate);
                             const dateISO = toInputDateValue(dDate);
+                            const isComp = isLessonCompletedForDate(lesson, dateISO);
                             const jStats = getLessonJournalSummary(dateISO, lesson.id, lesson.className);
+                            const needsJFill = isComp && !jStats.hasData;
                             const matData = getLessonMaterials(dateISO, lesson.id);
                             const hasAnyMaterials = hasLessonMaterialsData(matData);
                             tableHtml += `
-                                <div class="rounded-xl border ${style.border} ${style.bg} border-l-4 ${style.accent} p-2.5 mb-1.5 last:mb-0 hover:shadow-md transition ${lesson.completed ? 'opacity-55' : ''}">
+                                <div class="rounded-xl border ${style.border} ${style.bg} border-l-4 ${style.accent} p-2.5 mb-1.5 last:mb-0 hover:shadow-md transition ${isComp ? 'opacity-55' : ''}">
                                     <div class="flex items-center justify-between gap-1 mb-1">
                                         <span class="text-xs font-bold px-2 py-0.5 rounded-md ${style.badgeBg} ${style.badgeText}">${lesson.className}</span>
                                         <span class="text-xs font-bold text-white tabular-nums">${lesson.start}–${lesson.end}</span>
@@ -2602,7 +2675,7 @@
                                         <div class="flex items-center gap-1">
                                             <button onclick="openJournalModal('${lesson.id}', '${dateISO}')" class="px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition ${jStats.hasData ? 'bg-amber-400 text-neutral-950' : 'bg-neutral-950 text-amber-300 border border-amber-400/35 hover:bg-amber-400 hover:text-neutral-950'}">
                                                 <i data-lucide="clipboard-check" class="w-3 h-3"></i>
-                                                <span>Журнал${jStats.gradedCount ? ` (${jStats.gradedCount})` : ''}</span>
+                                                <span>Журнал${jStats.gradedCount ? ` (${jStats.gradedCount})` : ''}</span>${needsJFill ? '<span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>' : ''}
                                             </button>
                                             <button onclick="openMaterialsModal('${lesson.id}', '${dateISO}')" class="px-2 py-0.5 rounded-md text-[11px] font-bold inline-flex items-center gap-1 transition ${hasAnyMaterials ? 'bg-red-600 text-white' : 'bg-neutral-950 text-zinc-300 border border-zinc-700 hover:border-amber-400/40 hover:text-amber-300'}" title="Материалы, презентации и Д/З">
                                                 <i data-lucide="folder-open" class="w-3 h-3"></i>
@@ -2865,7 +2938,7 @@
                 const hasDateNote = Boolean(state.lessonNotesByDate[dateKey]);
                 document.getElementById('lesson-note').value = hasDateNote ? state.lessonNotesByDate[dateKey] : (lesson.note || '');
                 document.getElementById('lesson-note-repeat').checked = !hasDateNote && Boolean(lesson.note);
-                document.getElementById('lesson-completed').checked = !!lesson.completed;
+                document.getElementById('lesson-completed').checked = isLessonCompletedForDate(lesson, resolvedDateISO);
                 deleteBtn.classList.remove('hidden');
                 deleteBtn.classList.add('inline-flex');
 
@@ -2957,7 +3030,8 @@
                         if (note) state.lessonNotesByDate[noteKey] = note;
                         else delete state.lessonNotesByDate[noteKey];
                     }
-                    state.lessons[idx] = { ...state.lessons[idx], day, className, shift, number, subject, start, end, note: recurringNote, completed };
+                    setLessonCompletedForDate(id, dateISOForNote, completed);
+                    state.lessons[idx] = { ...state.lessons[idx], day, className, shift, number, subject, start, end, note: recurringNote, completed: false };
                 }
                 showToast('Урок обновлён');
             } else {
@@ -2996,24 +3070,53 @@
             showToast('Урок удалён');
         }
 
-        function toggleComplete(lessonId) {
+        function isLessonCompletedForDate(lesson, dateISO) {
+            if (!lesson) return false;
+            const key = getMaterialsKey(dateISO, lesson.id);
+            return Boolean(state.completedByDate && state.completedByDate[key]);
+        }
+
+        function setLessonCompletedForDate(lessonId, dateISO, isDone) {
+            if (!state.completedByDate) state.completedByDate = {};
+            const key = getMaterialsKey(dateISO, lessonId);
+            if (isDone) state.completedByDate[key] = true;
+            else delete state.completedByDate[key];
+        }
+
+        function toggleComplete(lessonId, dateISO = null) {
             const lesson = state.lessons.find(l => l.id === lessonId);
             if (!lesson) return;
-            lesson.completed = !lesson.completed;
+            const dISO = dateISO || toInputDateValue(getDateForDayOfWeek(state.selectedMonday, lesson.day));
+            const nextState = !isLessonCompletedForDate(lesson, dISO);
+            setLessonCompletedForDate(lessonId, dISO, nextState);
+            lesson.completed = false;
             saveState();
             renderAll();
-            if (lesson.completed) {
-                showToast('Урок проведён! Можно обсудить итоги с ИИ-методистом');
+            if (nextState) {
+                showToast('Урок отмечен как проведённый');
             } else {
                 showToast('Отметка снята');
             }
         }
 
         function clearCompletedMarks() {
-            state.lessons.forEach(l => l.completed = false);
+            const mon = state.selectedMonday;
+            let cleared = 0;
+            DAYS_CONFIG.forEach(day => {
+                const dISO = toInputDateValue(getDateForDayOfWeek(mon, day.id));
+                state.lessons.forEach(l => {
+                    const key = getMaterialsKey(dISO, l.id);
+                    if (state.completedByDate && state.completedByDate[key]) {
+                        delete state.completedByDate[key];
+                        cleared++;
+                    }
+                    l.completed = false;
+                });
+            });
+            if (cleared === 0) state.completedByDate = {};
             saveState();
             renderAll();
-            showToast('Все отметки о проведении сняты');
+            showToast('Отметки о проведении на этой неделе сняты');
         }
 
         // ==========================================
@@ -3149,6 +3252,9 @@
             state.journalRecords = {};
             state.sorSochConfigs = {};
             state.lessonMaterials = {};
+            state.lessonNotesByDate = {};
+            state.completedByDate = {};
+            state.ktpOffsets = {};
             state.driveFiles = JSON.parse(JSON.stringify(DEFAULT_DRIVE_FILES));
             state.aiReflections = [];
             state.aiSources = [];
@@ -3172,12 +3278,13 @@
             const key = getMaterialsKey(dateISO, lessonId);
             const raw = state.lessonMaterials[key];
             if (!raw) {
-                return { homework: '', presentations: [], handouts: '', extra: '' };
+                return { homework: '', presentations: [], handouts: '', goals: '', extra: '' };
             }
             return {
                 homework: raw.homework || '',
                 presentations: Array.isArray(raw.presentations) ? raw.presentations : [],
                 handouts: raw.handouts || '',
+                goals: raw.goals || '',
                 extra: raw.extra || ''
             };
         }
@@ -3187,6 +3294,7 @@
             return Boolean(
                 (mat.homework && mat.homework.trim()) ||
                 (mat.handouts && mat.handouts.trim()) ||
+                (mat.goals && mat.goals.trim()) ||
                 (mat.extra && mat.extra.trim()) ||
                 (Array.isArray(mat.presentations) && mat.presentations.some(p => (p.title && p.title.trim()) || (p.url && p.url.trim())))
             );
@@ -3216,6 +3324,8 @@
             const mat = getLessonMaterials(dateISO, lessonId);
             document.getElementById('mat-homework').value = mat.homework;
             document.getElementById('mat-handouts').value = mat.handouts;
+            const goalsEl = document.getElementById('mat-goals');
+            if (goalsEl) goalsEl.value = mat.goals || '';
             document.getElementById('mat-extra').value = mat.extra;
 
             const presContainer = document.getElementById('mat-presentations-list');
@@ -3273,6 +3383,7 @@
 
             const homework = document.getElementById('mat-homework').value.trim();
             const handouts = document.getElementById('mat-handouts').value.trim();
+            const goals = (document.getElementById('mat-goals')?.value || '').trim();
             const extra = document.getElementById('mat-extra').value.trim();
 
             const presentations = [];
@@ -3285,7 +3396,7 @@
             });
 
             const key = getMaterialsKey(ctx.dateISO, ctx.lessonId);
-            state.lessonMaterials[key] = { homework, presentations, handouts, extra };
+            state.lessonMaterials[key] = { homework, presentations, handouts, goals, extra };
             saveState();
             closeMaterialsModal();
             renderAll();
@@ -4525,10 +4636,61 @@
             }
         }
 
+        function formatAiMarkdown(rawText) {
+            let safe = escapeHtml(rawText || '');
+            // Code inline
+            safe = safe.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-neutral-950 text-amber-300 font-mono text-[11px] border border-zinc-800">$1</code>');
+            // Headings
+            safe = safe.replace(/^###\s+(.+)$/gm, '<div class="font-bold text-amber-300 text-sm mt-2.5 mb-1">$1</div>');
+            safe = safe.replace(/^##\s+(.+)$/gm, '<div class="font-extrabold text-amber-400 text-sm sm:text-base mt-3 mb-1">$1</div>');
+            // Bold & italic
+            safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>');
+            safe = safe.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em class="italic text-zinc-200">$2</em>');
+            // Bullet points
+            safe = safe.replace(/^\s*[-*•]\s+(.+)$/gm, '<div class="flex items-start gap-2 pl-1 my-0.5"><span class="text-amber-400 font-bold">•</span><span class="flex-1">$1</span></div>');
+            // Numbered items
+            safe = safe.replace(/^\s*(\d+)\.\s+(.+)$/gm, '<div class="flex items-start gap-2 pl-1 my-0.5"><span class="text-amber-400 font-bold shrink-0">$1.</span><span class="flex-1">$2</span></div>');
+            // Line breaks
+            safe = safe.replace(/\n{2,}/g, '<div class="h-2"></div>');
+            safe = safe.replace(/\n/g, '<br>');
+            return safe;
+        }
+
+        function applyAiReplyToLesson(msgIndex, targetField) {
+            const msg = aiCoachChatHistory[msgIndex];
+            if (!msg || !msg.text) return;
+            const ctx = getSelectedAiLessonContext();
+            if (!ctx) {
+                showToast('Сначала выберите урок слева');
+                return;
+            }
+            const matKey = getMaterialsKey(ctx.dateISO, ctx.lessonId);
+            const curMat = getLessonMaterials(ctx.dateISO, ctx.lessonId);
+            const cleanText = msg.text.trim();
+            if (targetField === 'homework') {
+                curMat.homework = curMat.homework ? `${curMat.homework}\n\n${cleanText}` : cleanText;
+            } else {
+                curMat.handouts = curMat.handouts ? `${curMat.handouts}\n\n${cleanText}` : cleanText;
+            }
+            state.lessonMaterials[matKey] = curMat;
+            saveState();
+            renderAll();
+            showToast(targetField === 'homework'
+                ? `Добавлено в Д/З (${ctx.className}, ${ctx.dateDisplay})`
+                : `Добавлено в раздатку (${ctx.className}, ${ctx.dateDisplay})`);
+        }
+
+        function copyAiReplyText(msgIndex) {
+            const msg = aiCoachChatHistory[msgIndex];
+            if (!msg || !msg.text) return;
+            copyTextSafe(msg.text);
+            showToast('Ответ методиста скопирован');
+        }
+
         function renderAiCoachChat() {
             const box = document.getElementById('ai-coach-messages');
             if (!box) return;
-            box.innerHTML = aiCoachChatHistory.map(msg => {
+            box.innerHTML = aiCoachChatHistory.map((msg, idx) => {
                 if (msg.role === 'user') {
                     return `
                         <div class="flex justify-end">
@@ -4538,11 +4700,19 @@
                         </div>
                     `;
                 }
+                const isActionable = idx > 0 && !msg.isLoading && !/^Ошибка ИИ:|^Не удалось связаться/.test(msg.text || '');
                 return `
-                    <div class="flex justify-start">
-                        <div class="bg-neutral-900 border border-zinc-800 text-zinc-100 rounded-2xl rounded-tl-sm px-4 py-3 max-w-[92%] whitespace-pre-line leading-relaxed shadow-xs">
-                            ${escapeHtml(msg.text)}
+                    <div class="flex flex-col items-start gap-1.5 max-w-[94%]">
+                        <div class="bg-neutral-900 border border-zinc-800 text-zinc-100 rounded-2xl rounded-tl-sm px-4 py-3 w-full leading-relaxed shadow-xs">
+                            ${formatAiMarkdown(msg.text)}
                         </div>
+                        ${isActionable ? `
+                            <div class="flex items-center gap-1.5 pl-1 flex-wrap">
+                                <button type="button" onclick="applyAiReplyToLesson(${idx}, 'homework')" class="text-[11px] px-2 py-0.5 rounded-lg bg-neutral-900 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/30 font-semibold transition">📝 В Д/З</button>
+                                <button type="button" onclick="applyAiReplyToLesson(${idx}, 'handouts')" class="text-[11px] px-2 py-0.5 rounded-lg bg-neutral-900 hover:bg-orange-500 text-orange-300 hover:text-neutral-950 border border-orange-500/30 font-semibold transition">📄 В раздатку</button>
+                                <button type="button" onclick="copyAiReplyText(${idx})" class="text-[11px] px-2 py-0.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-zinc-400 hover:text-white border border-zinc-800 font-medium transition">📋 Копировать</button>
+                            </div>
+                        ` : ''}
                     </div>
                 `;
             }).join('');
@@ -4680,14 +4850,20 @@
                 .map(s => `--- ИСТОЧНИК "${s.title}" (${s.className}) ---\n${s.content.slice(0, 2200)}`)
                 .join('\n\n');
 
+            const journalContext = buildAiJournalContext(ctx);
+            const lessonMat = ctx ? getLessonMaterials(ctx.dateISO, ctx.lessonId) : null;
+            const goalsBlock = lessonMat && lessonMat.goals ? `\nЦЕЛИ УРОКА / КСП:\n${lessonMat.goals.slice(0, 1200)}` : '';
+
             const systemPrompt = [
                 'Ты опытный, доброжелательный педагогический методист и наставник учителя русского языка и литературы (Хомина Руслана Витальевича, КГУ «ОШ № 48», Казахстан).',
                 'Твоя задача: проводить рефлексию после уроков (задавать 2–3 точных, живых вопроса о том, как прошёл урок, что удалось, где возникли сложности у учеников), а также давать практические советы к следующим занятиям.',
-                'Обязательно опирайся на привязанные источники учителя (выжимки из чатов Gemini, конспекты) и на память прошлых уроков.',
+                'Обязательно опирайся на реальные данные журнала (если они есть), цели КСП, привязанные источники учителя и память прошлых уроков.',
                 ctx ? `Текущий выбранный урок: ${ctx.dayName} (${ctx.dateDisplay}), класс ${ctx.className}, предмет "${ctx.subjectName}", тема КТП: "${ctx.topic}".` : '',
+                goalsBlock,
+                journalContext ? `\nДАННЫЕ ЖУРНАЛА ПО ЭТОМУ УРОКУ:\n${journalContext}` : '',
                 relevantSources ? `\nПРИВЯЗАННЫЕ ИСТОЧНИКИ И КОНСПЕКТЫ УЧИТЕЛЯ:\n${relevantSources}` : '',
                 relevantMemory ? `\nПАМЯТЬ ПРОШЛЫХ УРОКОВ ПО ЭТОМУ КЛАССУ:\n${relevantMemory}` : '',
-                'Отвечай структурированно, по делу, без лишней воды, с уважением и конкретными приёмами для урока.'
+                'Отвечай структурированно, с понятными списками, по делу, без лишней воды, с уважением и конкретными приёмами для урока.'
             ].filter(Boolean).join('\n');
 
             const contents = aiCoachChatHistory.slice(-10).map(m => ({
@@ -4727,7 +4903,7 @@
                 sendBtn.classList.add('opacity-60');
             }
 
-            aiCoachChatHistory.push({ role: 'model', text: 'Анализирую урок, память и привязанные источники...' });
+            aiCoachChatHistory.push({ role: 'model', text: 'Анализирую урок, журнал, память и привязанные источники...', isLoading: true });
             renderAiCoachChat();
 
             const reply = await callGeminiCoachApi(userText);
@@ -4778,18 +4954,47 @@
             sendMessageToAiCoach(prompt);
         }
 
-        function saveCurrentChatToMemory() {
+        async function saveCurrentChatToMemory() {
             const ctx = getSelectedAiLessonContext();
-            const userNotes = aiCoachChatHistory
-                .filter(m => m.role === 'user')
-                .map(m => m.text)
-                .slice(-3)
-                .join(' | ');
-            const lastModel = [...aiCoachChatHistory].reverse().find(m => m.role === 'model');
+            const meaningfulMsgs = aiCoachChatHistory.filter((m, i) => i > 0 && !m.isLoading);
+            if (meaningfulMsgs.length === 0) {
+                showToast('Сначала обсудите урок в чате');
+                return;
+            }
 
-            const summaryText = userNotes
-                ? `Заметки учителя: ${userNotes.slice(0, 260)}${lastModel ? `\nВывод ИИ: ${lastModel.text.slice(0, 220)}...` : ''}`
-                : (lastModel ? lastModel.text.slice(0, 350) : 'Итоги обсуждения урока');
+            const btn = document.getElementById('ai-save-memory-btn');
+            const lbl = document.getElementById('ai-save-memory-label');
+            if (btn) btn.disabled = true;
+            if (lbl) lbl.textContent = 'Сжимаю итог...';
+
+            let summaryText = '';
+            try {
+                const dialogText = meaningfulMsgs
+                    .slice(-10)
+                    .map(m => `${m.role === 'user' ? 'Учитель' : 'Методист'}: ${m.text}`)
+                    .join('\n\n');
+                const response = await fetch(CLOUD_API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        token: CLOUD_TOKEN,
+                        action: 'ai',
+                        systemPrompt: 'Ты педагогический методист. Сожми диалог в 3 очень коротких тезиса (без заголовков, только пункты через «•»): 1) что удалось, 2) где возникли трудности, 3) что учесть на следующем уроке. Максимум 380 символов.',
+                        contents: [{ role: 'user', parts: [{ text: dialogText }] }]
+                    })
+                });
+                const result = await response.json();
+                if (result && result.ok && result.text) {
+                    summaryText = result.text.trim();
+                }
+            } catch (_) {}
+
+            if (!summaryText) {
+                const userNotes = meaningfulMsgs.filter(m => m.role === 'user').map(m => m.text).slice(-2).join(' | ');
+                const lastModel = [...meaningfulMsgs].reverse().find(m => m.role === 'model');
+                summaryText = userNotes
+                    ? `Заметки учителя: ${userNotes.slice(0, 240)}${lastModel ? `\nВывод ИИ: ${lastModel.text.slice(0, 200)}...` : ''}`
+                    : (lastModel ? lastModel.text.slice(0, 320) : 'Итоги обсуждения урока');
+            }
 
             state.aiReflections.unshift({
                 id: `ref-${Date.now()}`,
@@ -4800,7 +5005,9 @@
             });
             saveState();
             renderAiMemoryList();
-            showToast('Итоги урока сохранены в память методиста!');
+            if (btn) btn.disabled = false;
+            if (lbl) lbl.textContent = 'Запомнить итог';
+            showToast('Умное резюме урока сохранено в память!');
         }
 
         function resetAiCoachChat() {
@@ -4856,8 +5063,9 @@
                 const url = row.querySelector('.pres-url-input')?.value.trim() || '';
                 if (title || url) presentations.push({ title, url });
             });
+            const goals = (document.getElementById('mat-goals')?.value || '').trim();
             const targetKey = getMaterialsKey(ctx.dateISO, target.id);
-            state.lessonMaterials[targetKey] = { homework, presentations, handouts, extra };
+            state.lessonMaterials[targetKey] = { homework, presentations, handouts, goals, extra };
             saveState();
             renderAll();
             showToast(`Материалы и Д/З скопированы в ${target.className}`);
@@ -4903,8 +5111,6 @@
             state.bellEnabled = !state.bellEnabled;
             saveState();
             updateBellIcon();
-            updateKtpOffsetBadge();
-            if (typeof initCloudAutosaveUI === 'function') initCloudAutosaveUI();
             if (state.bellEnabled) {
                 playSoftChime();
                 showToast('Сигнал за 5 минут до звонка включён');
@@ -5608,10 +5814,106 @@
             }
         });
 
+
+        // ==========================================
+        // 18.7. РЕЖИМ «ТОЛЬКО СЕГОДНЯ», КОНТЕКСТ ЖУРНАЛА И КСП ДЛЯ ИИ
+        // ==========================================
+        function toggleOnlyToday() {
+            state.onlyToday = !state.onlyToday;
+            if (state.onlyToday) {
+                state.viewMode = 'days';
+                state.selectedMonday = getMondayOfWeek(new Date());
+                const daysBtn = document.getElementById('view-days-btn');
+                const shiftsBtn = document.getElementById('view-shifts-btn');
+                if (daysBtn) daysBtn.className = 'px-3.5 py-1.5 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-amber-400 text-neutral-950 shadow-sm';
+                if (shiftsBtn) shiftsBtn.className = 'px-3.5 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 text-zinc-400 hover:text-white';
+            }
+            updateOnlyTodayBtnUI();
+            renderAll();
+        }
+
+        function updateOnlyTodayBtnUI() {
+            const btn = document.getElementById('only-today-btn');
+            if (!btn) return;
+            if (state.onlyToday) {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-400 bg-amber-400 text-neutral-950 text-sm font-bold shadow-sm transition';
+            } else {
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-800 bg-neutral-950 hover:bg-neutral-800 text-zinc-300 text-sm font-semibold transition';
+            }
+        }
+
+        function buildAiJournalContext(ctx) {
+            if (!ctx) return '';
+            const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+            const recMap = state.journalRecords && state.journalRecords[key];
+            if (!recMap) return '';
+            const students = state.rosters[ctx.className] || [];
+            const nameById = {};
+            students.forEach(s => { nameById[s.id] = s.name; });
+
+            const cfg = getLessonSorConfig(key, ctx.topic);
+            const summary = getLessonJournalSummary(ctx.dateISO, ctx.lessonId, ctx.className);
+            const metrics = getJournalQualityMetrics(ctx.dateISO, ctx.lessonId, ctx.topic);
+            if (!summary.hasData) return '';
+
+            const absentNames = [];
+            const lowScorers = [];
+            const comments = [];
+
+            Object.entries(recMap).forEach(([stId, r]) => {
+                const sName = nameById[stId] || 'Ученик';
+                if (r.status === 'absent') absentNames.push(sName);
+                if (typeof r.grade === 'number') {
+                    const isLow = cfg.enabled
+                        ? (r.grade / (cfg.maxScore || 20)) < 0.5
+                        : r.grade <= 4;
+                    if (isLow) {
+                        lowScorers.push(`${sName} (${r.grade}${cfg.enabled ? '/' + cfg.maxScore : ''})`);
+                    }
+                }
+                if (r.comment && r.comment.trim()) {
+                    comments.push(`${sName}: ${r.comment.trim()}`);
+                }
+            });
+
+            const lines = [];
+            lines.push(`Режим оценивания: ${cfg.enabled ? `СОР/СОЧ (макс. ${cfg.maxScore} б.)` : 'ФО (10-балльная шкала)'}.`);
+            if (summary.gradedCount > 0) {
+                lines.push(`Выставлено оценок: ${summary.gradedCount}, средний балл: ${summary.avgGrade}${summary.maxScoreLabel}${metrics ? `, качество знаний: ${metrics.quality}%, успеваемость: ${metrics.pass}%` : ''}.`);
+            }
+            if (absentNames.length > 0) {
+                lines.push(`Отсутствовали (${absentNames.length}): ${absentNames.slice(0, 8).join(', ')}.`);
+            }
+            if (lowScorers.length > 0) {
+                lines.push(`Низкий результат (нужна поддержка/карточка): ${lowScorers.slice(0, 8).join(', ')}.`);
+            }
+            if (comments.length > 0) {
+                lines.push(`Комментарии учителя в журнале: ${comments.slice(0, 5).join('; ')}.`);
+            }
+            return lines.join('\n');
+        }
+
+        function sendLessonGoalsToAi() {
+            const ctx = state.activeMaterialsContext;
+            if (!ctx) return;
+            const goals = (document.getElementById('mat-goals')?.value || '').trim();
+            const key = getMaterialsKey(ctx.dateISO, ctx.lessonId);
+            const curMat = getLessonMaterials(ctx.dateISO, ctx.lessonId);
+            curMat.goals = goals;
+            state.lessonMaterials[key] = curMat;
+            saveState();
+            closeMaterialsModal();
+            openAiCoachForLesson(ctx.lessonId, ctx.dateISO);
+            if (goals) {
+                sendMessageToAiCoach(`Подбери 2–3 конкретных задания и быструю рефлексию для урока в ${ctx.className} по теме «${ctx.ktpTopic}», строго опираясь на цели КСП, которые я добавил в материалы урока.`);
+            }
+        }
+
         // ==========================================
         // 19. ИНИЦИАЛИЗАЦИЯ ПОРТАЛА ПРИ ЗАГРУЗКЕ
         // ==========================================
         window.onload = function () {
+            const wasEmptyDevice = !localStorage.getItem(STORAGE_KEY);
             loadState();
             state.selectedMonday = getMondayOfWeek(new Date());
             const gapsToggle = document.getElementById('toggle-gaps');
@@ -5619,6 +5921,9 @@
 
             initPwaManifestAndIcon();
             updateBellIcon();
+            updateKtpOffsetBadge();
+            updateOnlyTodayBtnUI();
+            if (typeof initCloudAutosaveUI === 'function') initCloudAutosaveUI();
             updateSidebarCounters();
             renderAll();
             renderDriveRepository();
@@ -5626,6 +5931,10 @@
             renderAiMemoryList();
             renderAiSourcesList();
             renderAiCoachChat();
+
+            if (typeof autoSyncFromCloudOnLoad === 'function') {
+                autoSyncFromCloudOnLoad(wasEmptyDevice);
+            }
 
             setInterval(updateLiveClockAndStatus, 1000);
         };
@@ -5806,20 +6115,42 @@
     }
   }
 
+  const PORTAL_CLOUD_UPDATED_KEY = 'portal_cloud_updated_at';
+  let isCloudDirty = false;
+
+  function buildCleanPortalDump() {
+    const allowedKeys = [STORAGE_KEY, CLOUD_AUTOSAVE_KEY];
+    const dump = {};
+    allowedKeys.forEach(k => {
+      const v = localStorage.getItem(k);
+      if (v !== null) dump[k] = v;
+    });
+    return dump;
+  }
+
+  function applyCleanPortalDump(dump) {
+    const allowedKeys = [STORAGE_KEY, CLOUD_AUTOSAVE_KEY];
+    let restored = 0;
+    allowedKeys.forEach(k => {
+      if (dump && Object.prototype.hasOwnProperty.call(dump, k) && dump[k] !== null) {
+        localStorage.setItem(k, dump[k]);
+        restored++;
+      }
+    });
+    return restored;
+  }
+
   async function cloudSave() {
     setCloudStatus('Сохранение...');
     try {
-      const dump = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        dump[k] = localStorage.getItem(k);
-      }
+      const dump = buildCleanPortalDump();
       const res = await fetchWithTimeout(CLOUD_API_URL, {
         method: 'POST',
         body: JSON.stringify({ token: CLOUD_TOKEN, payload: JSON.stringify(dump) })
       });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Ошибка сохранения');
+      if (json.updatedAt) localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, String(json.updatedAt));
       setCloudStatus('Сохранено в ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
       markCloudDirty(false);
     } catch (e) {
@@ -5839,11 +6170,52 @@
         return;
       }
       const dump = JSON.parse(json.data);
-      Object.keys(dump).forEach(k => localStorage.setItem(k, dump[k]));
+      const count = applyCleanPortalDump(dump);
+      if (count === 0) {
+        setCloudStatus('В облаке нет данных портала');
+        return;
+      }
+      if (json.updatedAt) localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, String(json.updatedAt));
+      markCloudDirty(false);
       setCloudStatus('Загружено, обновляю...');
-      setTimeout(() => location.reload(), 500);
+      setTimeout(() => location.reload(), 400);
     } catch (e) {
       setCloudStatus('Ошибка: ' + (e.name === 'AbortError' ? 'Таймаут ответа' : e.message));
+    }
+  }
+
+  async function autoSyncFromCloudOnLoad(wasEmptyDevice) {
+    try {
+      const url = `${CLOUD_API_URL}?action=load&token=${encodeURIComponent(CLOUD_TOKEN)}`;
+      const res = await fetchWithTimeout(url, {}, 12000);
+      const json = await res.json();
+      if (!json || !json.ok || !json.data) return;
+
+      const remoteUpdated = json.updatedAt ? String(json.updatedAt) : '';
+      const localUpdated = localStorage.getItem(PORTAL_CLOUD_UPDATED_KEY) || '';
+      const shouldPull = wasEmptyDevice || (remoteUpdated && remoteUpdated > localUpdated && !isCloudDirty);
+      if (!shouldPull) return;
+
+      const dump = JSON.parse(json.data);
+      const count = applyCleanPortalDump(dump);
+      if (count > 0) {
+        if (remoteUpdated) localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, remoteUpdated);
+        loadState();
+        updateBellIcon();
+        updateKtpOffsetBadge();
+        initCloudAutosaveUI();
+        updateSidebarCounters();
+        renderAll();
+        renderDriveRepository();
+        populateAiLessonSelector();
+        renderAiMemoryList();
+        renderAiSourcesList();
+        markCloudDirty(false);
+        setCloudStatus('Синхронизировано в ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+        showToast('☁️ Данные подгружены из облака');
+      }
+    } catch (_) {
+      // Тихо игнорируем при отсутствии сети
     }
   }
 
@@ -5861,6 +6233,7 @@
   }
 
   function markCloudDirty(isDirty) {
+    isCloudDirty = Boolean(isDirty);
     const dot = document.getElementById('cloud-dirty-dot');
     if (dot) dot.style.display = isDirty ? 'block' : 'none';
     if (isDirty && localStorage.getItem(CLOUD_AUTOSAVE_KEY) === '1') {
@@ -5872,11 +6245,7 @@
   }
 
   function exportFullBackupJson() {
-    const dump = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      dump[k] = localStorage.getItem(k);
-    }
+    const dump = buildCleanPortalDump();
     const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -5896,7 +6265,7 @@
     reader.onload = () => {
       try {
         const dump = JSON.parse(String(reader.result || '{}'));
-        Object.keys(dump).forEach(k => localStorage.setItem(k, dump[k]));
+        applyCleanPortalDump(dump);
         setCloudStatus('Импортировано, обновляю...');
         setTimeout(() => location.reload(), 400);
       } catch (e) {
