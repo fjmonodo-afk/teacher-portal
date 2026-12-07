@@ -6799,7 +6799,7 @@
     <button class="btn-files" onclick="openDriveModal()">📁 Файлы Диска</button>
     <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#e2e8f0;cursor:pointer;padding:2px 2px;">
       <input type="checkbox" id="cloud-autosave-toggle" onchange="toggleCloudAutosave(this.checked)" style="accent-color:#fbbf24;">
-      <span>Автосохранение (15 сек)</span>
+      <span>Автосохранение (раз в 1 мин)</span>
     </label>
     <div style="display:flex;gap:6px;">
       <button type="button" onclick="exportFullBackupJson()" style="flex:1;background:#334155;color:#f8fafc;text-align:center;font-size:11px;padding:6px 6px;" title="Скачать резервную копию (.json)">💾 Бэкап</button>
@@ -6952,29 +6952,71 @@
   }
 
   let cloudAutosaveTimer = null;
+  let cloudSavingInFlight = false;
   const CLOUD_AUTOSAVE_KEY = 'portal_cloud_autosave_enabled';
+  const CLOUD_AUTOSAVE_INTERVAL_MS = 60000;
+
+  function isCloudAutosaveEnabled() {
+    const stored = localStorage.getItem(CLOUD_AUTOSAVE_KEY);
+    if (stored === null) return true;
+    return stored === '1';
+  }
 
   function initCloudAutosaveUI() {
+    if (localStorage.getItem(CLOUD_AUTOSAVE_KEY) === null) {
+      localStorage.setItem(CLOUD_AUTOSAVE_KEY, '1');
+    }
     const cb = document.getElementById('cloud-autosave-toggle');
-    if (cb) cb.checked = localStorage.getItem(CLOUD_AUTOSAVE_KEY) === '1';
+    if (cb) cb.checked = isCloudAutosaveEnabled();
   }
 
   function toggleCloudAutosave(enabled) {
     localStorage.setItem(CLOUD_AUTOSAVE_KEY, enabled ? '1' : '0');
-    setCloudStatus(enabled ? 'Автосохранение ВКЛ' : 'Автосохранение ВЫКЛ');
+    if (enabled && isCloudDirty) {
+      scheduleMinuteCloudSave();
+    } else if (!enabled) {
+      clearTimeout(cloudAutosaveTimer);
+      cloudAutosaveTimer = null;
+    }
+    setCloudStatus(enabled ? 'Автосохранение раз в 1 мин: ВКЛ' : 'Автосохранение: ВЫКЛ');
+  }
+
+  async function runCloudAutosaveTick() {
+    if (!isCloudAutosaveEnabled() || !isCloudDirty || cloudSavingInFlight) return;
+    cloudSavingInFlight = true;
+    try {
+      await cloudSave();
+    } finally {
+      cloudSavingInFlight = false;
+    }
+  }
+
+  function scheduleMinuteCloudSave() {
+    if (!isCloudAutosaveEnabled() || !isCloudDirty) return;
+    if (cloudAutosaveTimer) return;
+    cloudAutosaveTimer = setTimeout(async () => {
+      cloudAutosaveTimer = null;
+      await runCloudAutosaveTick();
+    }, CLOUD_AUTOSAVE_INTERVAL_MS);
   }
 
   function markCloudDirty(isDirty) {
     isCloudDirty = Boolean(isDirty);
     const dot = document.getElementById('cloud-dirty-dot');
     if (dot) dot.style.display = isDirty ? 'block' : 'none';
-    if (isDirty && localStorage.getItem(CLOUD_AUTOSAVE_KEY) === '1') {
+    if (isCloudDirty && isCloudAutosaveEnabled()) {
+      scheduleMinuteCloudSave();
+    } else if (!isCloudDirty && cloudAutosaveTimer) {
       clearTimeout(cloudAutosaveTimer);
-      cloudAutosaveTimer = setTimeout(() => {
-        cloudSave();
-      }, 15000);
+      cloudAutosaveTimer = null;
     }
   }
+
+  setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      runCloudAutosaveTick();
+    }
+  }, CLOUD_AUTOSAVE_INTERVAL_MS);
 
   function exportFullBackupJson() {
     const dump = buildCleanPortalDump();
