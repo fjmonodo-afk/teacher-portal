@@ -6806,19 +6806,21 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     bottom: 18px;
     z-index: 9999;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    width: max-content;
+    max-width: calc(100vw - 24px);
     gap: 8px;
     align-items: center;
     background: #1e293b;
     color: #f8fafc;
-    padding: 10px 14px 10px 34px;
+    padding: 10px 14px 10px 36px;
     border-radius: 12px 0 0 12px;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
     font-family: system-ui, -apple-system, sans-serif;
     font-size: 13px;
-    transform: translateX(calc(100% - 42px));
+    transform: translateX(calc(100% - 44px));
     transition: transform 0.22s ease, opacity 0.22s ease;
-    opacity: 0.88;
+    opacity: 0.92;
   }
   #cloud-dock:hover,
   #cloud-dock:focus-within {
@@ -6827,7 +6829,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
   }
   .cloud-tab-hint {
     position: absolute;
-    left: 10px;
+    left: 11px;
     top: 50%;
     transform: translateY(-50%);
     font-size: 15px;
@@ -6863,7 +6865,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
   #cloud-status {
     font-size: 11px;
     color: #cbd5e1;
-    max-width: 170px;
+    max-width: 160px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -6877,15 +6879,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
   <button class="btn-files" onclick="openDriveModal()">Файлы Диска</button>
   <span id="cloud-status">Готово</span>
 </div>
-
-<div id="drive-modal" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="drive-box">
-    <div class="drive-head">
-      <strong>Google Диск • Папка «Школа»</strong>
-      <input id="drive-filter" class="drive-search" placeholder="Поиск файла..." oninput="renderDriveList()">
-      <button onclick="loadDriveFiles(true)" style="background:#e2e8f0;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;">Обновить</button>
-      <button onclick="document.getElementById('drive-modal').classList.remove('open')" style="background:#fee2e2;color:#991b1b;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;">✕</button>
-    </div>
     <div id="drive-list" class="drive-body">Загрузка списка файлов...</div>
   </div>
 </div>
