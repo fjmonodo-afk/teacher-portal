@@ -552,9 +552,16 @@
                     </button>
                 </div>
 
-                <!-- Поле ввода -->
+                <!-- Превью прикреплённых фото / вложений -->
+                <div id="ai-attachments-bar" class="hidden px-4 py-2 bg-neutral-950 border-t border-zinc-800/90 flex items-center gap-2.5 overflow-x-auto shrink-0"></div>
+
+                <!-- Поле ввода + кнопка прикрепления фото -->
                 <form onsubmit="handleAiCoachSubmit(event)" class="p-3.5 bg-neutral-900 border-t border-zinc-800 flex items-end gap-2 shrink-0">
-                    <textarea id="ai-coach-input" rows="2" onkeydown="handleAiCoachKeydown(event)" placeholder="Расскажите, как прошёл урок, кто активно работал или что вызвало сложности..." class="flex-1 rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-xs sm:text-sm focus:ring-2 focus:ring-amber-400 outline-none resize-none"></textarea>
+                    <input type="file" id="ai-photo-input" accept="image/*" multiple class="hidden" onchange="handleAiPhotoFiles(this.files)">
+                    <button type="button" onclick="document.getElementById('ai-photo-input')?.click()" class="bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-zinc-700 font-bold p-2.5 rounded-xl transition active:scale-95 shrink-0" title="Прикрепить фото тетради, конспекта или задания">
+                        <i data-lucide="image-plus" class="w-4 h-4"></i>
+                    </button>
+                    <textarea id="ai-coach-input" rows="2" onkeydown="handleAiCoachKeydown(event)" onpaste="handleAiCoachPaste(event)" placeholder="Расскажите, как прошёл урок, прикрепите фото или вставьте скриншот (Ctrl+V)..." class="flex-1 rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-xs sm:text-sm focus:ring-2 focus:ring-amber-400 outline-none resize-none"></textarea>
                     <button type="submit" id="ai-coach-send-btn" class="bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold px-4 py-2.5 rounded-xl shadow-md transition active:scale-95 shrink-0 flex items-center gap-1.5">
                         <span>Отправить</span>
                         <i data-lucide="send" class="w-4 h-4"></i>
@@ -1425,7 +1432,7 @@
                     </div>
                     <div>
                         <h4 class="text-sm font-bold text-white leading-tight">Умный помощник учителя</h4>
-                        <p class="text-[11px] text-amber-200/80">Внесёт уроки, заметки и Д/З по команде</p>
+                        <p class="text-[11px] text-amber-200/80">Оценки, журнал, уроки, заметки и Д/З (текст и фото)</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-1">
@@ -1452,9 +1459,15 @@
                 </button>
             </div>
 
+            <div id="assistant-attachments-bar" class="hidden px-3 py-2 bg-neutral-950 border-t border-zinc-800/90 flex items-center gap-2 overflow-x-auto shrink-0"></div>
+
             <form onsubmit="handleAssistantSubmit(event)" class="p-3 bg-neutral-900 border-t border-zinc-800 flex items-end gap-2 shrink-0">
-                <textarea id="assistant-input" rows="2" onkeydown="handleAssistantKeydown(event)" placeholder="Напишите, например: В среду 7Б заметка: принести словарь..." class="flex-1 rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-amber-400 outline-none resize-none"></textarea>
-                <button type="submit" class="bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold p-2.5 rounded-xl shadow-md transition active:scale-95 shrink-0" title="Отправить команду">
+                <input type="file" id="assistant-photo-input" accept="image/*" multiple class="hidden" onchange="handleAssistantPhotoFiles(this.files)">
+                <button type="button" onclick="document.getElementById('assistant-photo-input')?.click()" class="bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-zinc-700 font-bold p-2.5 rounded-xl transition active:scale-95 shrink-0" title="Прикрепить фото (список оценок, тетрадь, расписание)">
+                    <i data-lucide="image-plus" class="w-4 h-4"></i>
+                </button>
+                <textarea id="assistant-input" rows="2" onkeydown="handleAssistantKeydown(event)" onpaste="handleAssistantPaste(event)" placeholder="Например: В понедельник 7Б оценки: Ахметов 8, Иванова 9... или фото" class="flex-1 rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-amber-400 outline-none resize-none"></textarea>
+                <button type="submit" id="assistant-send-btn" class="bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold p-2.5 rounded-xl shadow-md transition active:scale-95 shrink-0" title="Отправить команду">
                     <i data-lucide="send" class="w-4 h-4"></i>
                 </button>
             </form>
@@ -4109,14 +4122,15 @@
         }
 
         // ==========================================
-        // 13. ИНТЕРАКТИВНЫЙ ПОМОЩНИК РАСПИСАНИЯ
+        // 13. ИНТЕРАКТИВНЫЙ ПОМОЩНИК РАСПИСАНИЯ И ЖУРНАЛА
         // ==========================================
         let assistantHistory = [
             {
                 role: 'bot',
-                text: 'Здравствуйте, Руслан Витальевич! Напишите, что и куда внести. Например:\n• «В понедельник 7Б заметка: проверить сочинения»\n• «В среду 6В ДЗ: § 15, упр. 98»\n• «Добавь в пятницу 15:30 6Г консультация»\n• «Удали урок в пятницу 15:30»'
+                text: 'Здравствуйте, Руслан Витальевич! Внесу в расписание, журнал и материалы по тексту или фото. Например:\n• «В понедельник 7Б оценки: Ахметов 8, Иванова 9, Дәрібаева Н»\n• «В понедельник 7Б заметка: проверить сочинения»\n• «В среду 6В ДЗ: § 15, упр. 98»\n• Прикрепите фото тетради или списка оценок (или вставьте Ctrl+V)'
             }
         ];
+        let assistantPendingImages = [];
 
         function toggleAssistantPanel() {
             const panel = document.getElementById('assistant-panel');
@@ -4124,6 +4138,7 @@
             panel.classList.toggle('hidden');
             if (!panel.classList.contains('hidden')) {
                 renderAssistantMessages();
+                renderAssistantAttachmentsBar();
                 setTimeout(() => {
                     const input = document.getElementById('assistant-input');
                     if (input) input.focus();
@@ -4132,10 +4147,12 @@
         }
 
         function clearAssistantChat() {
+            assistantPendingImages = [];
+            renderAssistantAttachmentsBar();
             assistantHistory = [
                 {
                     role: 'bot',
-                    text: 'История очищена. Готов выполнить новую команду по расписанию, заметкам или Д/З!'
+                    text: 'История очищена. Готов выполнить команду по расписанию, журналу, заметкам или фото!'
                 }
             ];
             renderAssistantMessages();
@@ -4155,15 +4172,75 @@
             }
         }
 
+        async function handleAssistantPhotoFiles(fileList) {
+            if (!fileList || fileList.length === 0) return;
+            for (const f of Array.from(fileList)) {
+                if (!f.type || !f.type.startsWith('image/')) continue;
+                if (assistantPendingImages.length >= 4) {
+                    showToast('Максимум 4 фото за один раз');
+                    break;
+                }
+                const att = await compressImageFileToAttachment(f);
+                if (att.base64) assistantPendingImages.push(att);
+            }
+            const inp = document.getElementById('assistant-photo-input');
+            if (inp) inp.value = '';
+            renderAssistantAttachmentsBar();
+        }
+
+        function handleAssistantPaste(e) {
+            const items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+            const imgs = [];
+            for (const it of Array.from(items)) {
+                if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
+                    const blob = it.getAsFile();
+                    if (blob) imgs.push(blob);
+                }
+            }
+            if (imgs.length > 0) {
+                e.preventDefault();
+                handleAssistantPhotoFiles(imgs);
+                showToast('Фото вставлено в помощник');
+            }
+        }
+
+        function removeAssistantPendingImage(idx) {
+            assistantPendingImages.splice(idx, 1);
+            renderAssistantAttachmentsBar();
+        }
+
+        function renderAssistantAttachmentsBar() {
+            const bar = document.getElementById('assistant-attachments-bar');
+            if (!bar) return;
+            if (!assistantPendingImages.length) {
+                bar.classList.add('hidden');
+                bar.innerHTML = '';
+                return;
+            }
+            bar.classList.remove('hidden');
+            bar.innerHTML = assistantPendingImages.map((att, idx) => `
+                <div class="relative shrink-0 bg-neutral-900 border border-amber-400/40 rounded-xl p-1 flex items-center gap-1.5 pr-5">
+                    <img src="${att.dataUrl}" alt="${escapeHtml(att.name)}" class="w-10 h-10 rounded-lg object-cover">
+                    <span class="text-[10px] text-zinc-200 max-w-[90px] truncate">${escapeHtml(att.name)}</span>
+                    <button type="button" onclick="removeAssistantPendingImage(${idx})" class="absolute top-0.5 right-1 text-zinc-400 hover:text-red-400 text-xs font-bold leading-none px-1">✕</button>
+                </div>
+            `).join('');
+        }
+
         function renderAssistantMessages() {
             const box = document.getElementById('assistant-messages');
             if (!box) return;
             box.innerHTML = assistantHistory.map(msg => {
                 if (msg.role === 'user') {
+                    const imgsHtml = Array.isArray(msg.images) && msg.images.length > 0
+                        ? `<div class="flex flex-wrap gap-1.5 mb-1.5">${msg.images.map(im => `<img src="${im.dataUrl}" alt="${escapeHtml(im.name || 'Фото')}" class="max-h-36 rounded-lg border border-neutral-950/20 object-contain">`).join('')}</div>`
+                        : '';
                     return `
                         <div class="flex justify-end">
                             <div class="bg-amber-400 text-neutral-950 font-medium rounded-2xl rounded-tr-sm px-3 py-2 max-w-[85%] whitespace-pre-line leading-snug shadow-xs">
-                                ${escapeHtml(msg.text)}
+                                ${imgsHtml}
+                                ${msg.text ? `<div>${escapeHtml(msg.text)}</div>` : ''}
                             </div>
                         </div>
                     `;
@@ -4178,6 +4255,42 @@
             }).join('');
             box.scrollTop = box.scrollHeight;
             if (window.lucide) lucide.createIcons();
+        }
+
+        function applyGradeOrAttendanceToJournal(targetLesson, dateISO, tokenName, tokenVal) {
+            const cls = targetLesson.className;
+            const roster = state.rosters[cls] || [];
+            const q = tokenName.toLowerCase().trim();
+            const student = roster.find(s => s.name.toLowerCase().includes(q));
+            if (!student) return { matched: false, name: tokenName };
+
+            const jKey = getJournalKey(dateISO, targetLesson.id);
+            if (!state.journalRecords[jKey]) state.journalRecords[jKey] = {};
+            if (!state.journalRecords[jKey][student.id]) {
+                state.journalRecords[jKey][student.id] = { status: 'present', grade: null, comment: '' };
+            }
+
+            const lowVal = String(tokenVal).trim().toLowerCase();
+            if (lowVal === 'н' || lowVal === 'отс' || lowVal === 'absent') {
+                state.journalRecords[jKey][student.id].status = 'absent';
+                state.journalRecords[jKey][student.id].grade = null;
+                return { matched: true, summary: `${student.name}: Н` };
+            }
+            if (lowVal === 'оп' || lowVal === 'опозд' || lowVal === 'late') {
+                state.journalRecords[jKey][student.id].status = 'late';
+                return { matched: true, summary: `${student.name}: Оп.` };
+            }
+
+            const num = parseFloat(lowVal.replace(',', '.'));
+            if (!isNaN(num)) {
+                const cfg = getLessonSorConfig(jKey, '');
+                const maxSc = cfg.enabled ? (cfg.maxScore || 20) : 10;
+                const clamped = Math.max(0, Math.min(maxSc, num));
+                state.journalRecords[jKey][student.id].status = 'present';
+                state.journalRecords[jKey][student.id].grade = clamped;
+                return { matched: true, summary: `${student.name}: ${clamped}` };
+            }
+            return { matched: false, name: student.name };
         }
 
         function parseAssistantCommand(rawText) {
@@ -4386,33 +4499,134 @@
                 };
             }
 
+            if (/(оценк|балл|журнал|посещ|был|присутств)/i.test(lower) || /[,;]\s*[А-ЯЁа-яёA-Za-z]+\s+\d+/.test(payload)) {
+                const items = payload.split(/[,;
+]+/).map(x => x.trim()).filter(Boolean);
+                const applied = [];
+                const skipped = [];
+                items.forEach(chunk => {
+                    const m = chunk.match(/^(.+?)\s+[-–—:=]?\s*(\d+(?:[.,]\d+)?|н|оп\.?|опозд)$/i);
+                    if (m) {
+                        const resItem = applyGradeOrAttendanceToJournal(targetLesson, dateISO, m[1].trim(), m[2].trim());
+                        if (resItem.matched) applied.push(resItem.summary);
+                        else skipped.push(chunk);
+                    } else if (chunk) {
+                        skipped.push(chunk);
+                    }
+                });
+                if (applied.length > 0) {
+                    saveState();
+                    renderAll();
+                    const skipNote = skipped.length > 0 ? `
+Не распознано/не найдено: ${skipped.join(', ')}` : '';
+                    return {
+                        ok: true,
+                        reply: `Внёс в журнал (${targetLesson.className}, ${dateDisplay}):
+✅ ${applied.join(', ')}${skipNote}`
+                    };
+                }
+            }
+
             const noteKey = getMaterialsKey(dateISO, targetLesson.id);
             const existingNote = state.lessonNotesByDate[noteKey] || '';
-            state.lessonNotesByDate[noteKey] = existingNote ? `${existingNote}\n${payload}` : payload;
+            state.lessonNotesByDate[noteKey] = existingNote ? `${existingNote}
+${payload}` : payload;
             saveState();
             renderAll();
             return {
                 ok: true,
-                reply: `Внёс заметку на ${dayName} (${dateDisplay}, ${targetLesson.start}) для ${targetLesson.className}:\n📌 ${payload}`
+                reply: `Внёс заметку на ${dayName} (${dateDisplay}, ${targetLesson.start}) для ${targetLesson.className}:
+📌 ${payload}`
             };
         }
 
-        function handleAssistantSubmit(e) {
+        async function handleAssistantSubmit(e) {
             e.preventDefault();
             const input = document.getElementById('assistant-input');
+            const sendBtn = document.getElementById('assistant-send-btn');
             if (!input) return;
             const val = input.value.trim();
-            if (!val) return;
+            const imgs = [...assistantPendingImages];
+            if (!val && imgs.length === 0) return;
 
-            assistantHistory.push({ role: 'user', text: val });
+            assistantHistory.push({ role: 'user', text: val, images: imgs });
             input.value = '';
-
-            const res = parseAssistantCommand(val);
-            assistantHistory.push({ role: 'bot', text: res.reply });
+            assistantPendingImages = [];
+            renderAssistantAttachmentsBar();
             renderAssistantMessages();
-            if (res.ok) {
-                showToast('Помощник обновил расписание');
+
+            if (imgs.length === 0) {
+                const res = parseAssistantCommand(val);
+                assistantHistory.push({ role: 'bot', text: res.reply });
+                renderAssistantMessages();
+                if (res.ok) {
+                    showToast('Помощник обновил данные');
+                }
+                return;
             }
+
+            if (sendBtn) sendBtn.disabled = true;
+            assistantHistory.push({ role: 'bot', text: 'Изучаю фото и вношу данные...' });
+            renderAssistantMessages();
+
+            const rosterHint = Object.entries(state.rosters || {})
+                .map(([cls, list]) => `${cls}: ${(list || []).map(s => s.name).join(', ')}`)
+                .join(' | ');
+
+            const sysPrompt = [
+                'Ты умный помощник учителя в портале расписания и журнала (КГУ «ОШ № 48»).',
+                'Пользователь прикрепил фото (например, список оценок/посещаемости, фото тетради, расписания или задания) и написал комментарий.',
+                `Списки учеников по классам: ${rosterHint}.`,
+                `Текущая выбранная неделя начинается в понедельник: ${state.selectedMonday ? toInputDateValue(state.selectedMonday) : ''}.`,
+                'Если на фото видны оценки, пропуски (Н), заметки, Д/З или уроки, в конце ответа добавь блок КОМАНДА: с одной строкой для быстрого внесения (например: КОМАНДА: В понедельник 7Б оценки: Фамилия 8, ... или КОМАНДА: В среду 6В ДЗ: ...).',
+                'Отвечай кратко, по-русски и по делу.'
+            ].join('
+');
+
+            const parts = [];
+            imgs.forEach(im => {
+                if (im && im.base64 && im.mimeType) {
+                    parts.push({ inlineData: { mimeType: im.mimeType, data: im.base64 } });
+                }
+            });
+            parts.push({ text: val || 'Прочитай фото и помоги внести данные в журнал или расписание.' });
+
+            let botReply = '';
+            try {
+                const resp = await fetch(CLOUD_API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        token: CLOUD_TOKEN,
+                        action: 'ai',
+                        systemPrompt: sysPrompt,
+                        contents: [{ role: 'user', parts }]
+                    })
+                });
+                const data = await resp.json();
+                if (data && data.ok && data.text) {
+                    botReply = data.text.trim();
+                    const cmdMatch = botReply.match(/КОМАНДА:\s*(.+)$/im);
+                    if (cmdMatch && cmdMatch[1]) {
+                        const appliedRes = parseAssistantCommand(cmdMatch[1].trim());
+                        if (appliedRes && appliedRes.ok) {
+                            botReply = botReply.replace(/КОМАНДА:\s*.+$/im, '').trim() + `
+
+${appliedRes.reply}`;
+                            showToast('Данные с фото внесены в портал');
+                        }
+                    }
+                } else {
+                    botReply = `Ошибка ИИ: ${data?.error || 'не удалось распознать фото'}`;
+                }
+            } catch (err) {
+                botReply = `Не удалось обработать фото: ${err.message}`;
+            } finally {
+                if (sendBtn) sendBtn.disabled = false;
+            }
+
+            assistantHistory.pop();
+            assistantHistory.push({ role: 'bot', text: botReply });
+            renderAssistantMessages();
         }
 
         // ==========================================
@@ -4861,10 +5075,14 @@
             if (!box) return;
             box.innerHTML = aiCoachChatHistory.map((msg, idx) => {
                 if (msg.role === 'user') {
+                    const imgsHtml = Array.isArray(msg.images) && msg.images.length > 0
+                        ? `<div class="flex flex-wrap gap-2 mb-2">${msg.images.map(im => `<img src="${im.dataUrl}" alt="${escapeHtml(im.name || 'Фото')}" class="max-h-44 rounded-xl border border-neutral-950/25 object-contain bg-neutral-950/20">`).join('')}</div>`
+                        : '';
                     return `
                         <div class="flex justify-end">
                             <div class="bg-amber-400 text-neutral-950 font-medium rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] whitespace-pre-line leading-relaxed shadow-xs">
-                                ${escapeHtml(msg.text)}
+                                ${imgsHtml}
+                                ${msg.text ? `<div>${escapeHtml(msg.text)}</div>` : ''}
                             </div>
                         </div>
                     `;
@@ -5005,7 +5223,7 @@
             if (window.lucide) lucide.createIcons();
         }
 
-        async function callGeminiCoachApi(userPrompt) {
+        async function callGeminiCoachApi(userPrompt, attachedImages = []) {
             const ctx = getSelectedAiLessonContext();
             const relevantMemory = state.aiReflections
                 .filter(r => !ctx || r.className === ctx.className)
@@ -5035,11 +5253,24 @@
                 'Отвечай структурированно, с понятными списками, по делу, без лишней воды, с уважением и конкретными приёмами для урока.'
             ].filter(Boolean).join('\n');
 
-            const contents = aiCoachChatHistory.slice(-10).map(m => ({
-                role: m.role === 'user' ? 'user' : 'model',
-                parts: [{ text: m.text }]
-            }));
-            contents.push({ role: 'user', parts: [{ text: userPrompt }] });
+            const contents = aiCoachChatHistory
+                .filter(m => !m.isLoading && m.text !== 'Анализирую урок, журнал, память и привязанные источники...')
+                .slice(-10)
+                .map(m => {
+                    const parts = [];
+                    if (Array.isArray(m.images)) {
+                        m.images.forEach(im => {
+                            if (im && im.base64 && im.mimeType) {
+                                parts.push({ inlineData: { mimeType: im.mimeType, data: im.base64 } });
+                            }
+                        });
+                    }
+                    if (m.text) parts.push({ text: m.text });
+                    return {
+                        role: m.role === 'user' ? 'user' : 'model',
+                        parts: parts.length > 0 ? parts : [{ text: 'Вложение' }]
+                    };
+                });
 
             try {
                 const response = await fetch(CLOUD_API_URL, {
@@ -5062,9 +5293,114 @@
             }
         }
 
+        let aiPendingAttachments = [];
+
+        function compressImageFileToAttachment(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const rawDataUrl = String(reader.result || '');
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxSide = 1280;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxSide || h > maxSide) {
+                            if (w >= h) {
+                                h = Math.round((h * maxSide) / w);
+                                w = maxSide;
+                            } else {
+                                w = Math.round((w * maxSide) / h);
+                                h = maxSide;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                        const dataUrl = canvas.toDataURL(mimeType, 0.82);
+                        const base64 = dataUrl.split(',')[1] || '';
+                        resolve({ name: file.name || 'фото.jpg', mimeType, base64, dataUrl });
+                    };
+                    img.onerror = () => {
+                        const parts = rawDataUrl.split(',');
+                        const base64 = parts[1] || '';
+                        resolve({ name: file.name || 'фото.jpg', mimeType: file.type || 'image/jpeg', base64, dataUrl: rawDataUrl });
+                    };
+                    img.src = rawDataUrl;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleAiPhotoFiles(fileList) {
+            if (!fileList || fileList.length === 0) return;
+            for (const f of Array.from(fileList)) {
+                if (!f.type || !f.type.startsWith('image/')) continue;
+                if (aiPendingAttachments.length >= 4) {
+                    showToast('Максимум 4 фото за одно сообщение');
+                    break;
+                }
+                const att = await compressImageFileToAttachment(f);
+                if (att.base64) aiPendingAttachments.push(att);
+            }
+            const inputEl = document.getElementById('ai-photo-input');
+            if (inputEl) inputEl.value = '';
+            renderAiAttachmentsBar();
+        }
+
+        function handleAiCoachPaste(e) {
+            const items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+            const imageFiles = [];
+            for (const it of Array.from(items)) {
+                if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
+                    const blob = it.getAsFile();
+                    if (blob) imageFiles.push(blob);
+                }
+            }
+            if (imageFiles.length > 0) {
+                e.preventDefault();
+                handleAiPhotoFiles(imageFiles);
+                showToast('Фото вставлено из буфера обмена');
+            }
+        }
+
+        function removeAiPendingAttachment(index) {
+            aiPendingAttachments.splice(index, 1);
+            renderAiAttachmentsBar();
+        }
+
+        function renderAiAttachmentsBar() {
+            const bar = document.getElementById('ai-attachments-bar');
+            if (!bar) return;
+            if (!aiPendingAttachments.length) {
+                bar.classList.add('hidden');
+                bar.innerHTML = '';
+                return;
+            }
+            bar.classList.remove('hidden');
+            bar.innerHTML = aiPendingAttachments.map((att, idx) => `
+                <div class="relative shrink-0 bg-neutral-900 border border-amber-400/40 rounded-xl p-1 flex items-center gap-2 pr-6">
+                    <img src="${att.dataUrl}" alt="${escapeHtml(att.name)}" class="w-11 h-11 rounded-lg object-cover">
+                    <span class="text-[11px] text-zinc-200 max-w-[110px] truncate">${escapeHtml(att.name)}</span>
+                    <button type="button" onclick="removeAiPendingAttachment(${idx})" class="absolute top-1 right-1 text-zinc-400 hover:text-red-400 text-xs font-bold leading-none px-1">✕</button>
+                </div>
+            `).join('');
+        }
+
         async function sendMessageToAiCoach(userText) {
             const sendBtn = document.getElementById('ai-coach-send-btn');
-            aiCoachChatHistory.push({ role: 'user', text: userText });
+            const imgsToSend = [...aiPendingAttachments];
+            aiPendingAttachments = [];
+            renderAiAttachmentsBar();
+
+            const effectiveText = userText || (imgsToSend.length > 0 ? 'Проанализируй прикреплённое фото урока/работы и дай методические выводы и советы.' : '');
+            if (!effectiveText && imgsToSend.length === 0) return;
+
+            aiCoachChatHistory.push({ role: 'user', text: effectiveText, images: imgsToSend });
             renderAiCoachChat();
 
             if (sendBtn) {
@@ -5075,7 +5411,7 @@
             aiCoachChatHistory.push({ role: 'model', text: 'Анализирую урок, журнал, память и привязанные источники...', isLoading: true });
             renderAiCoachChat();
 
-            const reply = await callGeminiCoachApi(userText);
+            const reply = await callGeminiCoachApi(effectiveText, imgsToSend);
             aiCoachChatHistory.pop();
             aiCoachChatHistory.push({ role: 'model', text: reply });
             renderAiCoachChat();
