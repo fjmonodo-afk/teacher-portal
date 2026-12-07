@@ -4382,7 +4382,7 @@
             if (window.lucide) lucide.createIcons();
         }
 
-        async function callGeminiCoachApi(userPrompt) {
+async function callGeminiCoachApi(userPrompt) {
             const ctx = getSelectedAiLessonContext();
             const relevantMemory = state.aiReflections
                 .filter(r => !ctx || r.className === ctx.className)
@@ -4412,36 +4412,26 @@
             }));
             contents.push({ role: 'user', parts: [{ text: userPrompt }] });
 
-            const apiKey = '';
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-            let delay = 1000;
-            for (let attempt = 0; attempt < 3; attempt++) {
-                try {
-                    const response = await fetch(apiUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            contents,
-                            systemInstruction: { parts: [{ text: systemPrompt }] }
-                        })
-                    });
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                    const result = await response.json();
-                    const replyText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                    if (replyText) return replyText;
-                } catch (err) {
-                    if (attempt === 2) break;
-                    await new Promise(r => setTimeout(r, delay));
-                    delay *= 2;
+            try {
+                const response = await fetch(CLOUD_API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        token: CLOUD_TOKEN,
+                        action: 'ai',
+                        systemPrompt,
+                        contents
+                    })
+                });
+                const result = await response.json();
+                if (result && result.ok && result.text) {
+                    return result.text;
                 }
+                const apiErr = result?.raw?.error?.message || result?.error || 'Неизвестная ошибка ответа ИИ';
+                return `Ошибка ИИ: ${apiErr}`;
+            } catch (err) {
+                return `Не удалось связаться с сервером ИИ: ${err.message}`;
             }
-
-            const topicLabel = ctx ? `«${ctx.topic}» (${ctx.className})` : 'проведённому уроку';
-            return `Спасибо за наблюдения по уроку ${topicLabel}! Чтобы зафиксировать этот опыт в памяти для будущих рекомендаций, уточните, пожалуйста:\n1. Какой этап урока вызвал наибольший интерес у ребят, а где темп просел?\n2. Кому из учеников нужна индивидуальная карточка на следующем занятии?\n\n(Нажмите сверху «Запомнить итог», чтобы сохранить наш разбор в память методиста).`;
         }
-
-        async function sendMessageToAiCoach(userText) {
             const sendBtn = document.getElementById('ai-coach-send-btn');
             aiCoachChatHistory.push({ role: 'user', text: userText });
             renderAiCoachChat();
