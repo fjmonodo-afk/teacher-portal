@@ -6802,8 +6802,8 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 <style>
   #cloud-dock {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
+    right: 0;
+    bottom: 18px;
     z-index: 9999;
     display: flex;
     flex-wrap: wrap;
@@ -6811,11 +6811,29 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     align-items: center;
     background: #1e293b;
     color: #f8fafc;
-    padding: 10px 12px;
-    border-radius: 12px;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    padding: 10px 14px 10px 34px;
+    border-radius: 12px 0 0 12px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
     font-family: system-ui, -apple-system, sans-serif;
     font-size: 13px;
+    transform: translateX(calc(100% - 42px));
+    transition: transform 0.22s ease, opacity 0.22s ease;
+    opacity: 0.88;
+  }
+  #cloud-dock:hover,
+  #cloud-dock:focus-within {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  .cloud-tab-hint {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 15px;
+    line-height: 1;
+    user-select: none;
+    pointer-events: none;
   }
   #cloud-dock button {
     border: 0;
@@ -6825,6 +6843,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     font-weight: 600;
     font-size: 12px;
     transition: opacity 0.15s;
+    white-space: nowrap;
   }
   #cloud-dock button:hover {
     opacity: 0.9;
@@ -6844,78 +6863,15 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
   #cloud-status {
     font-size: 11px;
     color: #cbd5e1;
-    max-width: 190px;
-  }
-  #drive-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    background: rgba(15, 23, 42, 0.6);
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-  #drive-modal.open {
-    display: flex;
-  }
-  .drive-box {
-    background: #fff;
-    color: #0f172a;
-    width: min(760px, 100%);
-    max-height: 82vh;
-    border-radius: 14px;
-    display: flex;
-    flex-direction: column;
+    max-width: 170px;
+    white-space: nowrap;
     overflow: hidden;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-  }
-  .drive-head {
-    padding: 14px 18px;
-    border-bottom: 1px solid #e2e8f0;
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .drive-search {
-    flex: 1;
-    padding: 8px 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-size: 13px;
-  }
-  .drive-body {
-    padding: 14px 18px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .drive-group h4 {
-    margin: 0 0 6px;
-    font-size: 13px;
-    color: #475569;
-  }
-  .drive-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 7px 10px;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    margin-bottom: 5px;
-    text-decoration: none;
-    color: #0f172a;
-    font-size: 13px;
-  }
-  .drive-item:hover {
-    background: #f8fafc;
-    border-color: #94a3b8;
+    text-overflow: ellipsis;
   }
 </style>
 
-<div id="cloud-dock">
+<div id="cloud-dock" tabindex="0">
+  <span class="cloud-tab-hint" title="Облако и Диск">☁️</span>
   <button class="btn-save" onclick="cloudSave()">Сохранить в облако</button>
   <button class="btn-load" onclick="cloudLoad()">Загрузить из облака</button>
   <button class="btn-files" onclick="openDriveModal()">Файлы Диска</button>
