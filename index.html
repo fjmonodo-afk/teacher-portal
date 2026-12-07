@@ -4580,8 +4580,7 @@ ${payload}` : payload;
                 `Текущая выбранная неделя начинается в понедельник: ${state.selectedMonday ? toInputDateValue(state.selectedMonday) : ''}.`,
                 'Если на фото видны оценки, пропуски (Н), заметки, Д/З или уроки, в конце ответа добавь блок КОМАНДА: с одной строкой для быстрого внесения (например: КОМАНДА: В понедельник 7Б оценки: Фамилия 8, ... или КОМАНДА: В среду 6В ДЗ: ...).',
                 'Отвечай кратко, по-русски и по делу.'
-            ].join('
-');
+            ].join('\n');
 
             const parts = [];
             imgs.forEach(im => {
@@ -7782,8 +7781,7 @@ ${appliedRes.reply}`;
     if (!box.innerHTML) {
       box.textContent = 'Файлы не найдены.';
     }
-  }
-</script>
+  }</script>
 <!-- === /CLOUD SYNC & GOOGLE DRIVE FILES DOCK === -->
 </body>
 </html>
