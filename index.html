@@ -347,6 +347,16 @@
                             <span>Снять все отметки</span>
                         </button>
                         <div class="border-t border-zinc-800 my-1"></div>
+                        <button onclick="exportFullBackupJson(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-emerald-300 hover:bg-neutral-800 flex items-center gap-2.5">
+                            <i data-lucide="hard-drive-download" class="w-4 h-4 text-emerald-400"></i>
+                            <span>Резервная копия (.json)</span>
+                        </button>
+                        <button onclick="triggerImportBackupJson(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-sky-300 hover:bg-neutral-800 flex items-center gap-2.5">
+                            <i data-lucide="hard-drive-upload" class="w-4 h-4 text-sky-400"></i>
+                            <span>Восстановить из .json</span>
+                        </button>
+                        <input type="file" id="backup-json-input" accept=".json,application/json" class="hidden" onchange="importFullBackupJsonFile(this.files[0])">
+                        <div class="border-t border-zinc-800 my-1"></div>
                         <button onclick="openResetModal(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/50 flex items-center gap-2.5">
                             <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                             <span>Сбросить по умолчанию</span>
@@ -1188,7 +1198,12 @@
                         <div class="flex items-center gap-2 flex-wrap">
                             <h3 id="journal-modal-title" class="text-base sm:text-lg font-bold text-white">Журнал урока</h3>
                             <span id="journal-class-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-amber-400 text-neutral-950">Класс</span>
-                            <span id="journal-date-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-neutral-900 border border-zinc-700 text-amber-300">Дата</span>
+                            <div class="inline-flex items-center gap-1 bg-neutral-900 border border-zinc-700 rounded-lg px-1 py-0.5">
+                                <button type="button" onclick="shiftJournalLesson(-1)" class="px-1.5 py-0.5 rounded hover:bg-neutral-800 text-amber-300 text-xs font-bold" title="Предыдущий урок этого класса">◀</button>
+                                <span id="journal-date-badge" class="text-xs font-semibold px-1.5 text-amber-300 tabular-nums">Дата</span>
+                                <input type="date" id="journal-date-picker" onchange="jumpJournalToDate(this.value)" class="w-5 h-5 opacity-70 hover:opacity-100 bg-transparent text-amber-300 cursor-pointer [color-scheme:dark]" title="Перейти на конкретную дату">
+                                <button type="button" onclick="shiftJournalLesson(1)" class="px-1.5 py-0.5 rounded hover:bg-neutral-800 text-amber-300 text-xs font-bold" title="Следующий урок этого класса">▶</button>
+                            </div>
                         </div>
                         <p id="journal-ktp-subtitle" class="text-xs sm:text-sm text-zinc-400 mt-1 line-clamp-2">Тема урока по КТП</p>
                     </div>
@@ -1241,6 +1256,31 @@
                     <button type="button" onclick="setSorMaxScore(20, true)" class="px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 font-bold transition">20</button>
                     <button type="button" onclick="setSorMaxScore(25, true)" class="px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 font-bold transition">25</button>
                     <button type="button" onclick="setSorMaxScore(30, true)" class="px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 font-bold transition">30</button>
+                </div>
+                <div class="ml-auto flex items-center gap-1.5 flex-wrap">
+                    <button type="button" onclick="markAllStudentsPresent()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 font-semibold transition" title="Отметить всех присутствующими">✓ Все на месте</button>
+                    <button type="button" onclick="toggleJournalImportPanel()" class="px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 font-semibold transition" title="Вставить таблицу оценок по датам из Excel / текста">📥 Импорт по датам</button>
+                    <button type="button" onclick="clearCurrentJournalDate()" class="px-2.5 py-1 rounded-lg bg-red-600/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-semibold transition" title="Очистить оценки за эту дату">🗑 Очистить день</button>
+                </div>
+            </div>
+
+            <!-- Выдвижная панель массового импорта таблицы оценок по датам -->
+            <div id="journal-import-panel" class="hidden px-5 py-3.5 bg-neutral-900 border-b border-amber-500/30 shrink-0 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-amber-300">📥 Массовый импорт оценок по датам (из Excel, Кунделик или списком)</span>
+                    <button type="button" onclick="toggleJournalImportPanel()" class="text-xs text-zinc-400 hover:text-white">Скрыть ✕</button>
+                </div>
+                <textarea id="journal-import-textarea" rows="4" placeholder="Вариант 1 (таблица из Excel с датами в шапке):
+ФИО	02.12	04.12	07.12
+Акенова Элина	9	8	10
+Босиков Денис	7	Н	8
+
+Вариант 2 (построчно по датам):
+02.12 Акенова 9, Босиков 7
+04.12 Акенова 8, Босиков Н" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-amber-400 outline-none resize-y"></textarea>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-[11px] text-zinc-400">Автоматически разнесёт оценки и пропуски (Н) по датам для класса <strong id="import-class-label" class="text-amber-300"></strong></span>
+                    <button type="button" onclick="runJournalBulkImport()" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold transition">Распределить по датам</button>
                 </div>
             </div>
 
@@ -1423,7 +1463,7 @@
     </div>
 
     <!-- Интерактивный помощник в правом нижнем углу -->
-    <div id="assistant-widget" class="fixed bottom-5 right-5 z-40 no-print flex flex-col items-end">
+    <div id="assistant-widget" class="fixed bottom-5 right-5 z-50 no-print flex flex-col items-end">
         <div id="assistant-panel" class="hidden mb-3 w-[calc(100vw-2.5rem)] sm:w-[410px] bg-neutral-900 border border-amber-400/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[78vh]">
             <div class="px-4 py-3 bg-gradient-to-r from-neutral-950 via-red-950/90 to-amber-950/90 border-b border-amber-400/30 flex items-center justify-between gap-2 shrink-0">
                 <div class="flex items-center gap-2.5">
@@ -3969,6 +4009,10 @@
             document.getElementById('journal-modal-title').textContent = `Журнал: ${ctx.subjectName}`;
             document.getElementById('journal-class-badge').textContent = ctx.className;
             document.getElementById('journal-date-badge').textContent = ctx.dateDisplay;
+            const jPicker = document.getElementById('journal-date-picker');
+            if (jPicker) jPicker.value = ctx.dateISO;
+            const impClsLbl = document.getElementById('import-class-label');
+            if (impClsLbl) impClsLbl.textContent = ctx.className;
             document.getElementById('journal-ktp-subtitle').textContent = ctx.ktpTopic;
             document.getElementById('roster-class-name-label').textContent = ctx.className;
 
@@ -4147,7 +4191,7 @@
         let assistantHistory = [
             {
                 role: 'bot',
-                text: 'Здравствуйте, Руслан Витальевич! Я выполняю любые команды по расписанию, журналу и материалам (текстом и по фото):\n• «В 7Б на 08.12 оценки: Акенова 9, Босиков 8, Волобуев Н»\n• «В понедельник 7Б задание в журнал: § 14, упр. 112 (письменно)»\n• «В среду 6В заметка: проверить тетради»\n• Или задайте любой вопрос / прикрепите фото тетради или списка оценок.'
+                text: 'Здравствуйте, Руслан Витальевич! Я умею работать с расписанием, журналом, заданиями и таблицами оценок по датам (текстом и по фото):\n• Таблица из Excel / Кунделик: вставьте прямо сюда с датами в шапке — разнесу оценки по всем датам!\n• Построчно: «7Б оценки:\n02.12 Акенова 9, Босиков 8\n04.12 Акенова 10, Волобуев Н»\n• Задание: «В понедельник 7Б задание в журнал: § 14, упр. 112»\n• Очистка: «Очисти журнал 07.12.2026 7Б»\n• Или прикрепите фото журнала / тетради (Ctrl+V).'
             }
         ];
         let assistantPendingImages = [];
@@ -4172,7 +4216,7 @@
             assistantHistory = [
                 {
                     role: 'bot',
-                    text: 'История очищена. Готов выполнить команду по расписанию, журналу, заданиям или фото!'
+                    text: 'История очищена. Готов выполнить команду по расписанию, журналу, таблице оценок или фото!'
                 }
             ];
             renderAssistantMessages();
@@ -4265,10 +4309,14 @@
                         </div>
                     `;
                 }
+                const linksHtml = Array.isArray(msg.links) && msg.links.length > 0
+                    ? `<div class="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-zinc-800">${msg.links.slice(0, 6).map(lk => `<button type="button" onclick="jumpToDate('${lk.dateISO}'); openJournalModal('${lk.lessonId}', '${lk.dateISO}');" class="px-2 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 text-[11px] font-bold transition">📋 ${escapeHtml(lk.className)} • ${escapeHtml(lk.dateDisplay)}</button>`).join('')}</div>`
+                    : '';
                 return `
                     <div class="flex justify-start">
-                        <div class="bg-neutral-900 border border-zinc-800 text-zinc-200 rounded-2xl rounded-tl-sm px-3 py-2 max-w-[92%] whitespace-pre-line leading-relaxed">
-                            ${escapeHtml(msg.text)}
+                        <div class="bg-neutral-900 border border-zinc-800 text-zinc-200 rounded-2xl rounded-tl-sm px-3 py-2 max-w-[94%] whitespace-pre-line leading-relaxed">
+                            <div>${escapeHtml(msg.text)}</div>
+                            ${linksHtml}
                         </div>
                     </div>
                 `;
@@ -4277,23 +4325,109 @@
             if (window.lucide) lucide.createIcons();
         }
 
+        function inferAcademicYearForMonth(monthNum) {
+            return Number(monthNum) >= 9 ? 2026 : 2027;
+        }
+
+        function extractClassFromText(text) {
+            const m = String(text || '').match(/(?:^|[^0-9А-Яа-яЁёA-Za-z])([5-9]|1[01])\s*([А-ЯЁа-яёA-Za-z])(?=$|[^А-Яа-яЁёA-Za-z0-9])/i);
+            if (!m) return null;
+            const cyrMap = { 'A': 'А', 'B': 'В', 'C': 'С', 'E': 'Е', 'H': 'Н', 'K': 'К', 'M': 'М', 'O': 'О', 'P': 'Р', 'T': 'Т', 'X': 'Х' };
+            const letter = m[2].toUpperCase();
+            return m[1] + (cyrMap[letter] || letter);
+        }
+
+        function parseRussianDateFromText(text) {
+            const str = String(text || '');
+            // 1) ISO YYYY-MM-DD
+            const isoMatch = str.match(/(?:^|[^0-9])(202\d)-(\d{1,2})-(\d{1,2})(?=$|[^0-9])/);
+            if (isoMatch) {
+                const yyyy = Number(isoMatch[1]);
+                const mm = Number(isoMatch[2]);
+                const dd = Number(isoMatch[3]);
+                if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                    return { date: new Date(yyyy, mm - 1, dd), matchedStr: isoMatch[0].trim() };
+                }
+            }
+            // 2) Russian month names: "7 декабря", "07 дек", "14 января 2027"
+            const monthsMap = {
+                'янв': 1, 'фев': 2, 'мар': 3, 'апр': 4, 'ма': 5, 'июн': 6,
+                'июл': 7, 'авг': 8, 'сен': 9, 'окт': 10, 'ноя': 11, 'дек': 12
+            };
+            const ruMonthMatch = str.match(/(?:^|[^0-9])(\d{1,2})\s+(янв[а-яё]*|фев[а-яё]*|мар[а-яё]*|апр[а-яё]*|ма[йя]|июн[а-яё]*|июл[а-яё]*|авг[а-яё]*|сен[а-яё]*|окт[а-яё]*|ноя[а-яё]*|дек[а-яё]*)\.?(?:\s+(202\d))?(?=$|[^А-Яа-яЁё0-9])/i);
+            if (ruMonthMatch) {
+                const dd = Number(ruMonthMatch[1]);
+                const monWord = ruMonthMatch[2].toLowerCase();
+                let mm = null;
+                for (const [prefix, mNum] of Object.entries(monthsMap)) {
+                    if (monWord.startsWith(prefix)) { mm = mNum; break; }
+                }
+                if (mm && dd >= 1 && dd <= 31) {
+                    const yyyy = ruMonthMatch[3] ? Number(ruMonthMatch[3]) : inferAcademicYearForMonth(mm);
+                    return { date: new Date(yyyy, mm - 1, dd), matchedStr: ruMonthMatch[0].trim() };
+                }
+            }
+            // 3) DD.MM.YYYY or DD.MM or DD/MM
+            const dotMatch = str.match(/(?:^|[^:\d])(\d{1,2})[./](\d{2})(?:[./](202\d|\d{2}))?(?![:\d])/);
+            if (dotMatch) {
+                const dd = Number(dotMatch[1]);
+                const mm = Number(dotMatch[2]);
+                if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                    let yyyy = inferAcademicYearForMonth(mm);
+                    if (dotMatch[3]) {
+                        yyyy = dotMatch[3].length === 2 ? 2000 + Number(dotMatch[3]) : Number(dotMatch[3]);
+                    }
+                    return { date: new Date(yyyy, mm - 1, dd), matchedStr: dotMatch[0].trim() };
+                }
+            }
+            return null;
+        }
+
+        function findLessonForClassOnDate(className, dateObj, startTime = null) {
+            const dayId = dateObj.getDay();
+            const dayLessons = state.lessons
+                .filter(l => Number(l.day) === dayId)
+                .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+
+            let target = null;
+            if (startTime && className) {
+                target = dayLessons.find(l => l.start === startTime && l.className.toUpperCase() === className);
+            }
+            if (!target && startTime) {
+                target = dayLessons.find(l => l.start === startTime);
+            }
+            if (!target && className) {
+                target = dayLessons.find(l => l.className.toUpperCase() === className);
+            }
+            if (!target && !className && dayLessons.length === 1) {
+                target = dayLessons[0];
+            }
+            // Если на выбранную дату у этого класса нет планового урока (например, перенос), берём первый урок класса из расписания
+            if (!target && className) {
+                target = state.lessons.find(l => l.className.toUpperCase() === className) || null;
+            }
+            return target;
+        }
+
         function applyGradeOrAttendanceToJournal(targetLesson, dateISO, tokenName, tokenVal, extraComment = '') {
             const cls = targetLesson.className;
             const roster = state.rosters[cls] || [];
             const q = String(tokenName || '')
                 .toLowerCase()
-                .replace(/^(?:ученик(?:у|а|ам)?|оценк[аиуе]?|баллы?|в\s*журнал|журнал)\s+/i, '')
+                .replace(/^(?:ученик(?:у|а|ам)?|оценк[аиуе]?|баллы?|в\s*журнал|журнал|\d+[.)])\s+/i, '')
                 .replace(/[,:;\-]+$/g, '')
                 .replace(/\s+/g, ' ')
                 .trim();
 
             let student = null;
             if (q) {
-                student = roster.find(s => s.name.toLowerCase().startsWith(q))
+                student = roster.find(s => s.name.toLowerCase() === q)
+                    || roster.find(s => s.name.toLowerCase().startsWith(q))
                     || roster.find(s => s.name.toLowerCase().includes(q));
                 if (!student && q.includes(' ')) {
                     const parts = q.split(' ').filter(Boolean);
-                    student = roster.find(s => parts.every(p => s.name.toLowerCase().includes(p)));
+                    student = roster.find(s => parts.every(p => s.name.toLowerCase().includes(p)))
+                        || roster.find(s => s.name.toLowerCase().startsWith(parts[0]));
                 }
             }
             if (!student) return { matched: false, name: tokenName };
@@ -4308,19 +4442,21 @@
             }
 
             const lowVal = String(tokenVal).trim().toLowerCase();
-            if (lowVal === 'н' || lowVal === 'отс' || lowVal === 'absent') {
+            if (lowVal === 'н' || lowVal === 'отс' || lowVal === 'absent' || lowVal === 'н/б') {
                 state.journalRecords[jKey][student.id].status = 'absent';
                 state.journalRecords[jKey][student.id].grade = null;
                 return { matched: true, summary: `${student.name}: Н` };
             }
-            if (lowVal === 'оп' || lowVal === 'опозд' || lowVal === 'late') {
+            if (lowVal === 'оп' || lowVal === 'оп.' || lowVal === 'опозд' || lowVal === 'late') {
                 state.journalRecords[jKey][student.id].status = 'late';
                 return { matched: true, summary: `${student.name}: Оп.` };
             }
 
             const num = parseFloat(lowVal.replace(',', '.'));
             if (!isNaN(num)) {
-                const cfg = getLessonSorConfig(jKey, '');
+                const dParts = dateISO.split('-').map(Number);
+                const ktpInfo = getLessonKtpInfo(targetLesson, new Date(dParts[0], dParts[1] - 1, dParts[2]));
+                const cfg = getLessonSorConfig(jKey, ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : '');
                 const maxSc = cfg.enabled ? (cfg.maxScore || 20) : 10;
                 const clamped = Math.max(0, Math.min(maxSc, num));
                 state.journalRecords[jKey][student.id].status = 'present';
@@ -4330,38 +4466,156 @@
             return { matched: false, name: student.name };
         }
 
-        function parseRussianDateFromText(text) {
-            const monthsMap = {
-                'январ': 1, 'феврал': 2, 'март': 3, 'апрел': 4, 'ма': 5, 'июн': 6,
-                'июл': 7, 'август': 8, 'сентябр': 9, 'октябр': 10, 'ноябр': 11, 'декабр': 12
-            };
-            const ruMonthMatch = text.match(/(?:^|[^0-9])(\d{1,2})\s+(январ[ья]|феврал[ья]|март[а]?|апрел[ья]|ма[йя]|июн[ья]|июл[ья]|август[а]?|сентябр[ья]|октябр[ья]|ноябр[ья]|декабр[ья])(?:\s+(\d{4}))?(?=$|[^А-Яа-яЁё0-9])/i);
-            if (ruMonthMatch) {
-                const dd = Number(ruMonthMatch[1]);
-                const monWord = ruMonthMatch[2].toLowerCase();
-                let mm = null;
-                for (const [prefix, mNum] of Object.entries(monthsMap)) {
-                    if (monWord.startsWith(prefix)) { mm = mNum; break; }
+        function detectClassByStudentNames(text) {
+            const lower = String(text || '').toLowerCase();
+            let bestCls = null;
+            let bestHits = 0;
+            Object.entries(state.rosters || {}).forEach(([cls, students]) => {
+                let hits = 0;
+                (students || []).forEach(st => {
+                    const surname = (st.name.split(/\s+/)[0] || '').toLowerCase();
+                    if (surname.length >= 3 && lower.includes(surname)) hits++;
+                });
+                if (hits > bestHits) {
+                    bestHits = hits;
+                    bestCls = cls;
                 }
-                const yyyy = ruMonthMatch[3] ? Number(ruMonthMatch[3]) : (state.selectedMonday ? state.selectedMonday.getFullYear() : new Date().getFullYear());
-                if (mm && dd >= 1 && dd <= 31) {
-                    return { date: new Date(yyyy, mm - 1, dd), matchedStr: ruMonthMatch[0] };
-                }
-            }
-            const dotMatch = text.match(/(?:^|[^:\d])(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?![:\d])/);
-            if (dotMatch) {
-                const dd = Number(dotMatch[1]);
-                const mm = Number(dotMatch[2]);
-                if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-                    const yyyy = dotMatch[3] ? Number(dotMatch[3]) : (state.selectedMonday ? state.selectedMonday.getFullYear() : new Date().getFullYear());
-                    return { date: new Date(yyyy, mm - 1, dd), matchedStr: dotMatch[0].trim() };
-                }
-            }
-            return null;
+            });
+            return bestHits > 0 ? bestCls : null;
         }
 
-        function parseAssistantCommand(rawText) {
-            const text = rawText.trim();
+        // Парсер табличной матрицы из Excel / Кунделик / Markdown (столбцы = даты, строки = ученики)
+        function parseMatrixGradesText(rawText, fallbackClassName = null) {
+            const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            if (lines.length < 2) return null;
+
+            const splitRow = (line) => {
+                if (line.includes('\t')) return line.split('\t').map(c => c.trim());
+                if (line.includes('|')) return line.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+                if (line.includes(';')) return line.split(';').map(c => c.trim());
+                return line.split(/\s{2,}/).map(c => c.trim());
+            };
+
+            let headerIdx = -1;
+            let dateColumns = [];
+            for (let i = 0; i < Math.min(lines.length, 4); i++) {
+                const cells = splitRow(lines[i]);
+                const cols = [];
+                cells.forEach((cell, cIdx) => {
+                    const p = parseRussianDateFromText(cell);
+                    if (p && !isNaN(p.date.getTime())) {
+                        cols.push({ colIdx: cIdx, dateObj: p.date });
+                    }
+                });
+                if (cols.length >= 2) {
+                    headerIdx = i;
+                    dateColumns = cols;
+                    break;
+                }
+            }
+            if (headerIdx === -1 || dateColumns.length < 2) return null;
+
+            const className = extractClassFromText(rawText)
+                || fallbackClassName
+                || detectClassByStudentNames(rawText)
+                || (state.activeJournalContext ? state.activeJournalContext.className : null);
+
+            if (!className) {
+                return { ok: false, reply: 'Распознал таблицу с датами, но не смог определить класс. Укажите класс (например, 7Б) в первой строке.' };
+            }
+
+            const dateStats = new Map();
+            const links = [];
+            const skippedStudents = new Set();
+            let totalApplied = 0;
+
+            for (let r = headerIdx + 1; r < lines.length; r++) {
+                if (/^[\s|\-:]+$/.test(lines[r])) continue; // Markdown separator row
+                const cells = splitRow(lines[r]);
+                if (cells.length < 2) continue;
+
+                // Определяем ячейку с фамилией (первая нечисловая ячейка до первого столбца дат)
+                let nameCell = '';
+                for (let c = 0; c < dateColumns[0].colIdx; c++) {
+                    const val = (cells[c] || '').replace(/^\d+[.)]\s*/, '').trim();
+                    if (val && !/^\d+$/.test(val)) {
+                        nameCell = val;
+                        break;
+                    }
+                }
+                if (!nameCell) continue;
+
+                dateColumns.forEach(dc => {
+                    const rawVal = (cells[dc.colIdx] || '').trim();
+                    if (!rawVal || rawVal === '-' || rawVal === '—' || rawVal === '·') return;
+                    const dObj = dc.dateObj;
+                    const dateISO = toInputDateValue(dObj);
+                    const dateDisplay = formatDateDDMMYYYY(dObj);
+                    const targetLesson = findLessonForClassOnDate(className, dObj);
+                    if (!targetLesson) return;
+
+                    const resItem = applyGradeOrAttendanceToJournal(targetLesson, dateISO, nameCell, rawVal);
+                    if (resItem.matched) {
+                        totalApplied++;
+                        if (!dateStats.has(dateISO)) {
+                            dateStats.set(dateISO, { dateDisplay, lessonId: targetLesson.id, count: 0 });
+                            links.push({ className, lessonId: targetLesson.id, dateISO, dateDisplay });
+                        }
+                        dateStats.get(dateISO).count++;
+                    } else {
+                        skippedStudents.add(nameCell);
+                    }
+                });
+            }
+
+            if (totalApplied === 0) {
+                return { ok: false, reply: `Нашёл таблицу с датами для ${className}, но ни одна фамилия не совпала со списком класса.` };
+            }
+
+            saveState();
+            if (state.activeJournalContext && state.activeJournalContext.className === className) {
+                renderJournalModalContent();
+            }
+            renderAll();
+
+            const summaryLines = Array.from(dateStats.values())
+                .sort((a, b) => a.dateDisplay.localeCompare(b.dateDisplay))
+                .map(x => `• ${x.dateDisplay}: внесено ${x.count}`);
+            const skipNote = skippedStudents.size > 0 ? `\nНе найдены в ${className}: ${Array.from(skippedStudents).join(', ')}` : '';
+            return {
+                ok: true,
+                reply: `Разнёс таблицу оценок по датам (${className}, всего ${totalApplied}):\n${summaryLines.join('\n')}${skipNote}`,
+                links
+            };
+        }
+
+        function splitGradeChunks(cleanedPayload) {
+            // Если есть запятые, точки с запятой или переносы — режем по ним
+            if (/[,;\n]/.test(cleanedPayload)) {
+                return cleanedPayload.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+            }
+            // Если разделителей нет, но несколько пар вида "Акенова 9 Босиков 8 Волобуев Н"
+            const multiRegex = /([А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ.\s]+?)\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н\/б|н|оп\.?|опозд)(?:\s*\([^)]+\))?(?=\s+[А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ]|$)/gi;
+            const matches = [];
+            let m;
+            while ((m = multiRegex.exec(cleanedPayload)) !== null) {
+                matches.push(m[0].trim());
+            }
+            return matches.length > 0 ? matches : [cleanedPayload];
+        }
+
+        function isHeaderColon(text, colonIdx) {
+            const before = text.slice(0, colonIdx).trim();
+            if (!before) return false;
+            // Исключаем время вида 12:25
+            const after = text.slice(colonIdx + 1);
+            if (/\d{1,2}$/.test(before) && /^\d{2}(?:\s|$|-|–)/.test(after)) return false;
+            // Двоеточие относится к заголовку, если до него есть ключевое слово, класс, дата или день недели
+            return /(оценк[аиуе]?|баллы?|журнал|заметк[аиу]?|дз|д\/з|домашн|задани[еяюй]|раздат|карточк|посещ|понедельник|вторник|сред[ауе]|четверг|пятниц[ауе]|сегодня|завтра|вчера|\d{1,2}[./]\d{2}|[5-9]\s*[а-яёa-z])$/i.test(before);
+        }
+
+        function parseAssistantCommand(rawText, inherited = {}) {
+            const text = String(rawText || '').trim();
             const lower = text.toLowerCase();
 
             let dayId = null;
@@ -4378,7 +4632,6 @@
                 }
                 targetDateObj = parsed;
                 dayId = jsD;
-                state.selectedMonday = getMondayOfWeek(parsed);
             }
 
             if (!dayId) {
@@ -4393,7 +4646,6 @@
                     if (d >= 1 && d <= 5) {
                         dayId = d;
                         targetDateObj = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
-                        state.selectedMonday = getMondayOfWeek(targetDateObj);
                     }
                 } else if (/завтра/i.test(lower)) {
                     const tmr = new Date(Date.now() + 86400000);
@@ -4401,7 +4653,6 @@
                     if (d >= 1 && d <= 5) {
                         dayId = d;
                         targetDateObj = new Date(tmr.getFullYear(), tmr.getMonth(), tmr.getDate());
-                        state.selectedMonday = getMondayOfWeek(targetDateObj);
                     }
                 } else if (/вчера/i.test(lower)) {
                     const yst = new Date(Date.now() - 86400000);
@@ -4409,16 +4660,11 @@
                     if (d >= 1 && d <= 5) {
                         dayId = d;
                         targetDateObj = new Date(yst.getFullYear(), yst.getMonth(), yst.getDate());
-                        state.selectedMonday = getMondayOfWeek(targetDateObj);
                     }
                 }
             }
 
-            let className = null;
-            const classMatch = text.match(/(?:^|[^0-9А-Яа-яЁёA-Za-z])([5-9]|1[01])\s*([а-яёa-z])(?=$|[^А-Яа-яЁёA-Za-z0-9])/i);
-            if (classMatch) {
-                className = (classMatch[1] + classMatch[2]).toUpperCase();
-            }
+            let className = extractClassFromText(text) || inherited.className || detectClassByStudentNames(text);
 
             if (!dayId && className && state.activeJournalContext && state.activeJournalContext.className === className) {
                 const [y, m, d] = state.activeJournalContext.dateISO.split('-').map(Number);
@@ -4430,7 +4676,7 @@
                 return {
                     handled: false,
                     ok: false,
-                    reply: 'Укажите день недели (понедельник, вторник, среда, четверг, пятница) или дату (например, 08.12 или 8 декабря), чтобы я знал, куда внести запись.'
+                    reply: 'Укажите день недели (понедельник–пятница) или дату (например, 08.12 или 8 декабря), чтобы я знал, куда внести запись.'
                 };
             }
 
@@ -4455,18 +4701,16 @@
                 }
             }
 
+            // Ищем двоеточие только после заголовка (не внутри "Акенова: 9")
             let payload = '';
-            const colonIdx = text.indexOf(':');
-            if (colonIdx !== -1 && (!singleTimeColonOnly(text, colonIdx))) {
-                payload = text.slice(colonIdx + 1).trim();
+            const firstColonIdx = text.indexOf(':');
+            if (firstColonIdx !== -1 && isHeaderColon(text, firstColonIdx)) {
+                payload = text.slice(firstColonIdx + 1).trim();
             }
 
+            // Очистка журнала за дату
             if (/^(очисти|сбрось|удали\s+оценки)\s+(?:журнал|оценки)/i.test(lower) || (/очист/i.test(lower) && /журнал/i.test(lower))) {
-                const dayLessons = state.lessons.filter(l => Number(l.day) === dayId);
-                let target = null;
-                if (startTime) target = dayLessons.find(l => l.start === startTime);
-                if (!target && className) target = dayLessons.find(l => l.className.toUpperCase() === className);
-                if (!target && dayLessons.length === 1) target = dayLessons[0];
+                const target = findLessonForClassOnDate(className, targetDateObj, startTime);
                 if (!target) {
                     return { handled: true, ok: false, reply: `Укажите класс для очистки журнала на ${dateDisplay}.` };
                 }
@@ -4480,15 +4724,12 @@
                 return { handled: true, ok: true, reply: `Очистил все оценки и отметки в журнале (${target.className}, ${dateDisplay}).` };
             }
 
+            // Удаление урока
             if (/^(удали|убери|отмени)(?=$|[^А-Яа-яЁё])/i.test(lower)) {
                 const dayLessons = state.lessons.filter(l => Number(l.day) === dayId);
                 let target = null;
-                if (startTime) {
-                    target = dayLessons.find(l => l.start === startTime);
-                }
-                if (!target && className) {
-                    target = dayLessons.find(l => l.className.toUpperCase() === className);
-                }
+                if (startTime) target = dayLessons.find(l => l.start === startTime);
+                if (!target && className) target = dayLessons.find(l => l.className.toUpperCase() === className);
                 if (!target) {
                     return { handled: true, ok: false, reply: `Не нашёл подходящий урок в ${dayName} (${dateDisplay}) для удаления. Уточните класс или время.` };
                 }
@@ -4498,7 +4739,8 @@
                 return { handled: true, ok: true, reply: `Удалил урок: ${dayName}, ${target.start}–${target.end} (${target.className}).` };
             }
 
-            const hasContentIntent = /заметк|дз|д\/з|домашн|задани|раздат|карточк|оценк|балл|журнал|посещ|был|присутств/i.test(lower);
+            // Добавление нового урока
+            const hasContentIntent = /заметк|дз|д\/з|домашн|задани|раздат|карточк|оценк|балл|журнал|посещ|был|присутств/i.test(lower) || Boolean(inherited.intent);
             const isExplicitAddLesson = /^(добавь|поставь|создай|внеси)\s+(?:новый\s+)?(?:урок|занятие|консультац)/i.test(lower)
                 || (/^(добавь|поставь|создай)(?=$|[^А-Яа-яЁё])/i.test(lower) && startTime && !hasContentIntent);
 
@@ -4517,7 +4759,7 @@
                     subj = text
                         .replace(/^(добавь|поставь|создай|внеси)\s*/i, '')
                         .replace(/(в\s*)?(понедельник|вторник|среду|среда|четверг|пятницу|пятница|(?:^|[^А-Яа-яЁё])(?:пн|вт|ср|чт|пт)(?=$|[^А-Яа-яЁё]))/gi, '')
-                        .replace(/\d{1,2}\.\d{1,2}(?:\.\d{4})?/g, '')
+                        .replace(/\d{1,2}[./]\d{2}(?:[./]\d{2,4})?/g, '')
                         .replace(/(в\s*)?\d{1,2}:\d{2}(?:\s*[-–]\s*\d{1,2}:\d{2})?/g, '')
                         .replace(/(?:^|[^0-9А-Яа-яЁёA-Za-z])([5-9]|1[01])\s*[а-яёa-z](?=$|[^А-Яа-яЁёA-Za-z0-9])/gi, ' ')
                         .replace(/(?:^|[^А-Яа-яЁё])(урок|занятие|класс)(?=$|[^А-Яа-яЁё])/gi, ' ')
@@ -4550,25 +4792,9 @@
                 };
             }
 
-            const dayLessons = state.lessons
-                .filter(l => Number(l.day) === dayId)
-                .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
-
-            let targetLesson = null;
-            if (startTime && className) {
-                targetLesson = dayLessons.find(l => l.start === startTime && l.className.toUpperCase() === className);
-            }
-            if (!targetLesson && startTime) {
-                targetLesson = dayLessons.find(l => l.start === startTime);
-            }
-            if (!targetLesson && className) {
-                targetLesson = dayLessons.find(l => l.className.toUpperCase() === className);
-            }
-            if (!targetLesson && dayLessons.length === 1) {
-                targetLesson = dayLessons[0];
-            }
-
+            const targetLesson = findLessonForClassOnDate(className, targetDateObj, startTime);
             if (!targetLesson) {
+                const dayLessons = state.lessons.filter(l => Number(l.day) === dayId);
                 const available = dayLessons.map(l => `${l.className} (${l.start})`).join(', ');
                 return {
                     handled: true,
@@ -4581,29 +4807,29 @@
 
             if (!payload) {
                 payload = text
-                    .replace(/^(запиши|внеси|добавь|поставь|вставь)\s*/i, '')
-                    .replace(/(в|на)\s*(понедельник|вторник|среду|среда|четверг|пятницу|пятница|пн|вт|ср|чт|пт|сегодня|завтра|вчера)(?=$|[^А-Яа-яЁё])/gi, '')
-                    .replace(/(?:^|[^0-9])\d{1,2}\s+(январ[ья]|феврал[ья]|март[а]?|апрел[ья]|ма[йя]|июн[ья]|июл[ья]|август[а]?|сентябр[ья]|октябр[ья]|ноябр[ья]|декабр[ья])(?:\s+\d{4})?(?=$|[^А-Яа-яЁё0-9])/gi, ' ')
-                    .replace(/\d{1,2}\.\d{1,2}(?:\.\d{4})?/g, '')
+                    .replace(/^(запиши|внеси|добавь|поставь|вставь|выстави)\s*/i, '')
+                    .replace(/(?:в|на|за)\s*(понедельник|вторник|среду|среда|четверг|пятницу|пятница|пн|вт|ср|чт|пт|сегодня|завтра|вчера)(?=$|[^А-Яа-яЁё])/gi, '')
+                    .replace(/(?:^|[^0-9])202\d-\d{1,2}-\d{1,2}(?=$|[^0-9])/g, ' ')
+                    .replace(/(?:^|[^0-9])\d{1,2}\s+(янв[а-яё]*|фев[а-яё]*|мар[а-яё]*|апр[а-яё]*|ма[йя]|июн[а-яё]*|июл[а-яё]*|авг[а-яё]*|сен[а-яё]*|окт[а-яё]*|ноя[а-яё]*|дек[а-яё]*)\.?(?:\s+202\d)?(?=$|[^А-Яа-яЁё0-9])/gi, ' ')
+                    .replace(/(?:^|[^:\d])\d{1,2}[./]\d{2}(?:[./](?:202\d|\d{2}))?(?![:\d])/g, ' ')
                     .replace(/(?:^|[^0-9А-Яа-яЁёA-Za-z])([5-9]|1[01])\s*[а-яёa-z](?=$|[^А-Яа-яЁёA-Za-z0-9])/gi, ' ')
-                    .replace(/(?:^|[^А-Яа-яЁё])(класс|в\s*журнал|журнал|заметка|заметку|дз|д\/з|домашнее\s+задание|задание|задания|раздатка|раздаточный\s+материал)(?=$|[^А-Яа-яЁё])/gi, ' ')
-                    .replace(/^[-–—,\s]+/, '')
+                    .replace(/(?:^|[^А-Яа-яЁё])(класс|в\s*журнал|журнал|заметка|заметку|дз|д\/з|домашнее\s+задание|задание|задания|раздатка|раздаточный\s+материал|оценки|оценка|оценку|баллы|за|на)(?=$|[^А-Яа-яЁё])/gi, ' ')
+                    .replace(/^[-–—:,\s]+/, '')
                     .trim();
             }
 
             if (!payload) {
-                return { handled: true, ok: false, reply: 'Напишите после двоеточия текст задания, оценки или заметки (например: «В понедельник 7Б задание в журнал: упр. 115»).' };
+                return { handled: true, ok: false, reply: 'Напишите текст задания, оценки или заметки (например: «08.12 7Б оценки: Акенова 9, Босиков Н»).' };
             }
 
             // 1) Домашнее задание / Задание в урок и журнал
-            const isAssignmentOrHw = /(?:^|[^А-Яа-яЁё])(дз|д\/з|домашн|задани[еяюй])/i.test(lower);
+            const isAssignmentOrHw = inherited.intent === 'hw' || /(?:^|[^А-Яа-яЁё])(дз|д\/з|домашн|задани[еяюй])/i.test(lower);
             if (isAssignmentOrHw) {
                 const matKey = getMaterialsKey(dateISO, targetLesson.id);
                 const curMat = getLessonMaterials(dateISO, targetLesson.id);
                 curMat.homework = curMat.homework ? `${curMat.homework}\n${payload}` : payload;
                 state.lessonMaterials[matKey] = curMat;
 
-                // Если пользователь упомянул журнал — дублируем задание также в заметку урока на дату, чтобы оно отображалось и в карточке, и при открытии журнала
                 if (/журнал/i.test(lower)) {
                     const existingNote = state.lessonNotesByDate[matKey] || '';
                     const tagged = `Задание: ${payload}`;
@@ -4616,12 +4842,13 @@
                 return {
                     handled: true,
                     ok: true,
-                    reply: `Внёс задание на ${dayName} (${dateDisplay}) для ${targetLesson.className}:\n📝 ${payload}`
+                    reply: `Внёс задание (${targetLesson.className}, ${dateDisplay}):\n📝 ${payload}`,
+                    link: { className: targetLesson.className, lessonId: targetLesson.id, dateISO, dateDisplay }
                 };
             }
 
             // 2) Раздаточный материал
-            if (/(?:^|[^А-Яа-яЁё])(раздат|карточк)/i.test(lower)) {
+            if (inherited.intent === 'handout' || /(?:^|[^А-Яа-яЁё])(раздат|карточк)/i.test(lower)) {
                 const matKey = getMaterialsKey(dateISO, targetLesson.id);
                 const curMat = getLessonMaterials(dateISO, targetLesson.id);
                 curMat.handouts = curMat.handouts ? `${curMat.handouts}\n${payload}` : payload;
@@ -4631,26 +4858,28 @@
                 return {
                     handled: true,
                     ok: true,
-                    reply: `Добавил раздаточный материал на ${dayName} (${dateDisplay}) для ${targetLesson.className}:\n📄 ${payload}`
+                    reply: `Добавил раздаточный материал (${targetLesson.className}, ${dateDisplay}):\n📄 ${payload}`,
+                    link: { className: targetLesson.className, lessonId: targetLesson.id, dateISO, dateDisplay }
                 };
             }
 
             // 3) Оценки, баллы и посещаемость в журнал
-            const looksLikeJournalCmd = /(?:^|[^А-Яа-яЁё])(оценк[аиуе]?|баллы?|в\s*журнал|журнал|посещ|был|присутств)(?=$|[^А-Яа-яЁё])/i.test(lower)
-                || /(?:^|[,;\n])\s*[А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ.]+\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н|оп\.?|опозд)(?:$|[,;\n\s(])/i.test(payload);
+            const looksLikeJournalCmd = inherited.intent === 'grades'
+                || /(?:^|[^А-Яа-яЁё])(оценк[аиуе]?|баллы?|в\s*журнал|журнал|посещ|был|присутств)(?=$|[^А-Яа-яЁё])/i.test(lower)
+                || /(?:^|[,;\n\s])[А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ.]{2,}\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н\/б|н|оп\.?|опозд)(?:$|[,;\n\s(])/i.test(payload);
 
             if (looksLikeJournalCmd) {
                 const cleanedPayload = payload
                     .replace(/^(?:оценк[аиуе]?|баллы?|в\s*журнал|журнал)\s*[:\-–—]?\s*/i, '')
                     .trim();
-                const items = cleanedPayload.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+                const items = splitGradeChunks(cleanedPayload);
                 const applied = [];
                 const skipped = [];
                 items.forEach(chunk => {
                     const commentMatch = chunk.match(/\(([^)]+)\)/);
                     const extraComm = commentMatch ? commentMatch[1].trim() : '';
                     const cleanChunk = chunk.replace(/\([^)]+\)/g, '').trim();
-                    const m = cleanChunk.match(/^([А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ\s.]+?)\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н|оп\.?|опозд)$/i);
+                    const m = cleanChunk.match(/^([А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ\s.]+?)\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н\/б|н|оп\.?|опозд)$/i);
                     if (m) {
                         const resItem = applyGradeOrAttendanceToJournal(targetLesson, dateISO, m[1].trim(), m[2].trim(), extraComm);
                         if (resItem.matched) applied.push(resItem.summary);
@@ -4669,13 +4898,14 @@
                     return {
                         handled: true,
                         ok: true,
-                        reply: `Внёс в журнал (${targetLesson.className}, ${dateDisplay}):\n✅ ${applied.join(', ')}${skipNote}`
+                        reply: `Внёс в журнал (${targetLesson.className}, ${dateDisplay}):\n✅ ${applied.join(', ')}${skipNote}`,
+                        link: { className: targetLesson.className, lessonId: targetLesson.id, dateISO, dateDisplay }
                     };
                 }
                 return {
                     handled: true,
                     ok: false,
-                    reply: `Не нашёл учеников в классе ${targetLesson.className} по запросу «${cleanedPayload}». Проверьте написание фамилии или откройте «Журнал → Список».`
+                    reply: `Не нашёл учеников в классе ${targetLesson.className} на ${dateDisplay} по запросу «${cleanedPayload}». Проверьте написание фамилии или откройте «Журнал → Список».`
                 };
             }
 
@@ -4688,14 +4918,81 @@
             return {
                 handled: true,
                 ok: true,
-                reply: `Внёс заметку на ${dayName} (${dateDisplay}, ${targetLesson.start}) для ${targetLesson.className}:\n📌 ${payload}`
+                reply: `Внёс заметку (${targetLesson.className}, ${dateDisplay}):\n📌 ${payload}`,
+                link: { className: targetLesson.className, lessonId: targetLesson.id, dateISO, dateDisplay }
             };
         }
 
-        function singleTimeColonOnly(text, colonIdx) {
-            const before = text.slice(0, colonIdx);
-            const after = text.slice(colonIdx + 1);
-            return /\d{1,2}$/.test(before) && /^\d{2}(?:\s|$)/.test(after) && text.indexOf(':', colonIdx + 1) === -1;
+        function extractAiCommands(botReply) {
+            const cmds = [];
+            const lines = String(botReply || '').split(/\r?\n/);
+            for (const rawLine of lines) {
+                const stripped = rawLine
+                    .replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '')
+                    .replace(/^[`*_\s]+/, '')
+                    .replace(/[`*_\s]+$/, '')
+                    .trim();
+                const m = stripped.match(/^КОМАНДА\s*[:\-–—]\s*(.+)$/i);
+                if (m && m[1]) {
+                    cmds.push(m[1].replace(/[`*]+/g, '').trim());
+                }
+            }
+            return cmds;
+        }
+
+        function runMultiDateTextCommands(val, fallbackClass = null) {
+            // 1) Проверка на табличную матрицу (Excel / Кунделик / Markdown)
+            const matrixRes = parseMatrixGradesText(val, fallbackClass);
+            if (matrixRes) return matrixRes;
+
+            // 2) Многострочный ввод с сохранением контекста (класса и намерения из первой строки)
+            const rawLines = val.split(/\r?\n+/).map(s => s.trim()).filter(Boolean);
+            const linesWithDates = rawLines.filter(l => parseRussianDateFromText(l));
+            if (linesWithDates.length >= 2) {
+                let ctxClass = extractClassFromText(val) || fallbackClass || detectClassByStudentNames(val);
+                let ctxIntent = null;
+                if (/(?:^|[^А-Яа-яЁё])(оценк|балл|журнал)/i.test(rawLines[0])) ctxIntent = 'grades';
+                else if (/(?:^|[^А-Яа-яЁё])(дз|д\/з|домашн|задани)/i.test(rawLines[0])) ctxIntent = 'hw';
+
+                const replies = [];
+                const links = [];
+                let anyOk = false;
+                for (const line of rawLines) {
+                    const lineCls = extractClassFromText(line);
+                    if (lineCls) ctxClass = lineCls;
+                    if (!parseRussianDateFromText(line)) continue;
+                    const r = parseAssistantCommand(line, { className: ctxClass, intent: ctxIntent });
+                    if (r.ok) anyOk = true;
+                    if (r.reply) replies.push(r.reply);
+                    if (r.link) links.push(r.link);
+                }
+                if (anyOk) {
+                    return { ok: true, reply: replies.join('\n\n'), links };
+                }
+            }
+
+            // 3) Однострочный ввод с несколькими датами через ";" (например: "7Б 02.12 Акенова 8; 04.12 Босиков 9")
+            if (val.includes(';')) {
+                const segs = val.split(';').map(s => s.trim()).filter(Boolean);
+                if (segs.filter(s => parseRussianDateFromText(s)).length >= 2) {
+                    let ctxClass = extractClassFromText(val) || fallbackClass || detectClassByStudentNames(val);
+                    const replies = [];
+                    const links = [];
+                    let anyOk = false;
+                    for (const seg of segs) {
+                        const segCls = extractClassFromText(seg);
+                        if (segCls) ctxClass = segCls;
+                        const r = parseAssistantCommand(seg, { className: ctxClass, intent: 'grades' });
+                        if (r.ok) anyOk = true;
+                        if (r.reply) replies.push(r.reply);
+                        if (r.link) links.push(r.link);
+                    }
+                    if (anyOk) {
+                        return { ok: true, reply: replies.join('\n\n'), links };
+                    }
+                }
+            }
+            return null;
         }
 
         async function handleAssistantSubmit(e) {
@@ -4713,28 +5010,19 @@
             renderAssistantAttachmentsBar();
             renderAssistantMessages();
 
-            // 1) Локальная обработка текстовых команд (включая многострочные с разными датами)
+            // 1) Локальная обработка текстовых команд, таблиц и списков с несколькими датами
             if (imgs.length === 0) {
-                const rawLines = val.split(/\n+/).map(s => s.trim()).filter(Boolean);
-                if (rawLines.length > 1 && rawLines.filter(l => parseRussianDateFromText(l)).length >= 2) {
-                    const replies = [];
-                    let anyOk = false;
-                    for (const line of rawLines) {
-                        const r = parseAssistantCommand(line);
-                        if (r.ok) anyOk = true;
-                        if (r.reply) replies.push(r.reply);
-                    }
-                    if (anyOk) {
-                        assistantHistory.push({ role: 'bot', text: replies.join('\n\n') });
-                        renderAssistantMessages();
-                        showToast('Оценки распределены по датам');
-                        return;
-                    }
+                const multiRes = runMultiDateTextCommands(val);
+                if (multiRes) {
+                    assistantHistory.push({ role: 'bot', text: multiRes.reply, links: multiRes.links || [] });
+                    renderAssistantMessages();
+                    if (multiRes.ok) showToast('Оценки распределены по датам');
+                    return;
                 }
 
                 const res = parseAssistantCommand(val);
                 if (res.handled && res.ok) {
-                    assistantHistory.push({ role: 'bot', text: res.reply });
+                    assistantHistory.push({ role: 'bot', text: res.reply, links: res.link ? [res.link] : [] });
                     renderAssistantMessages();
                     showToast('Помощник обновил данные');
                     return;
@@ -4756,17 +5044,18 @@
                 .join(' | ');
 
             const sysPrompt = [
-                'Ты умный помощник учителя в портале расписания и журнала (КГУ «ОШ № 48»).',
+                'Ты умный помощник учителя в портале расписания и журнала (КГУ «ОШ № 48», 2026–2027 учебный год: сентябрь–декабрь = 2026, январь–май = 2027).',
                 `Списки учеников по классам: ${rosterHint}.`,
-                `Текущая выбранная неделя начинается в понедельник: ${state.selectedMonday ? toInputDateValue(state.selectedMonday) : ''}.`,
-                'ВАЖНО ПРО ДАТЫ: Если на фото или в тексте оценки/пропуски относятся к РАЗНЫМ датам (например, столбцы таблицы журнала с датами 02.12, 04.12, 07.12 и т.д.), НИКОГДА не сваливай их в одну дату!',
-                'Для КАЖДОЙ отдельной даты выведи свою отдельную строку в конце ответа строго в формате:',
-                'КОМАНДА: 02.12.2026 7Б оценки: Фамилия 8, Фамилия2 Н',
-                'КОМАНДА: 04.12.2026 7Б оценки: Фамилия 9, Фамилия3 10',
-                'Если нужно внести задание или заметку:',
+                `Текущая открытая неделя начинается в понедельник: ${state.selectedMonday ? toInputDateValue(state.selectedMonday) : ''}.`,
+                'КРИТИЧЕСКИ ВАЖНО ПРО ДАТЫ:',
+                '1) Если на фото или в тексте таблица журнала с несколькими столбцами дат (например 02.12, 04.12, 07.12, 09.12), прочитай КАЖДЫЙ столбец отдельно и НИКОГДА не сваливай все оценки в одну дату!',
+                '2) Для КАЖДОЙ даты выведи свою отдельную строку БЕЗ маркеров списка и БЕЗ звёздочек строго в формате:',
+                'КОМАНДА: 02.12.2026 7Б оценки: Акенова 8, Босиков Н',
+                'КОМАНДА: 04.12.2026 7Б оценки: Акенова 9, Волобуев 10',
+                '3) Если нужно внести задание или заметку:',
                 'КОМАНДА: 08.12.2026 7Б задание в журнал: текст задания',
                 'КОМАНДА: 09.12.2026 6В заметка: текст заметки',
-                'Если нужно очистить ошибочные оценки за дату:',
+                '4) Если нужно очистить ошибочные оценки за дату:',
                 'КОМАНДА: Очисти журнал 07.12.2026 7Б',
                 'Используй точные фамилии из списка класса. Отвечай кратко и по делу на русском языке.'
             ].join('\n');
@@ -4780,6 +5069,7 @@
             parts.push({ text: val || 'Прочитай фото и разнеси оценки/пропуски строго по их датам в журнал.' });
 
             let botReply = '';
+            let replyLinks = [];
             try {
                 const resp = await fetch(CLOUD_API_URL, {
                     method: 'POST',
@@ -4793,21 +5083,35 @@
                 const data = await resp.json();
                 if (data && data.ok && data.text) {
                     botReply = data.text.trim();
-                    const cmdMatches = Array.from(botReply.matchAll(/^КОМАНДА:\s*(.+)$/gim));
-                    if (cmdMatches.length > 0) {
+                    const cmds = extractAiCommands(botReply);
+                    if (cmds.length > 0) {
                         const appliedReplies = [];
-                        for (const m of cmdMatches) {
-                            const cmdText = (m[1] || '').trim();
-                            if (!cmdText) continue;
+                        for (const cmdText of cmds) {
                             const appliedRes = parseAssistantCommand(cmdText);
                             if (appliedRes && appliedRes.reply) {
                                 appliedReplies.push(appliedRes.reply);
                             }
+                            if (appliedRes && appliedRes.link) {
+                                replyLinks.push(appliedRes.link);
+                            }
                         }
-                        const cleanBody = botReply.replace(/^КОМАНДА:\s*.+$/gim, '').replace(/\n{3,}/g, '\n\n').trim();
+                        const cleanBody = botReply
+                            .split(/\r?\n/)
+                            .filter(l => !/КОМАНДА\s*[:\-–—]/i.test(l))
+                            .join('\n')
+                            .replace(/\n{3,}/g, '\n\n')
+                            .trim();
                         if (appliedReplies.length > 0) {
                             botReply = (cleanBody ? cleanBody + '\n\n' : '') + appliedReplies.join('\n');
                             showToast(`Выполнено команд: ${appliedReplies.length}`);
+                        }
+                    } else {
+                        // Если ИИ вернул Markdown-таблицу вместо строк КОМАНДА:, пробуем разобрать её локально!
+                        const fallbackMatrix = parseMatrixGradesText(botReply, extractClassFromText(val));
+                        if (fallbackMatrix && fallbackMatrix.ok) {
+                            botReply = botReply + '\n\n' + fallbackMatrix.reply;
+                            replyLinks = fallbackMatrix.links || [];
+                            showToast('Таблица от ИИ внесена в журнал');
                         }
                     }
                 } else {
@@ -4820,7 +5124,7 @@
             }
 
             assistantHistory.pop();
-            assistantHistory.push({ role: 'bot', text: botReply });
+            assistantHistory.push({ role: 'bot', text: botReply, links: replyLinks });
             renderAssistantMessages();
         }
 
@@ -6690,31 +6994,29 @@
                 }
 
                 const subjectBlocksHtml = activeSubjects.map(subj => {
-                    const entries = computeQuarterEntries(cls, qNum, subj);
-                    const sumEntries = entries.filter(e => e.kind === 'SOR' || e.kind === 'SOCH');
+                    const { allEntries, sumEntries } = getPlannedAndRecordedAssessments(cls, qNum, subj);
 
-                    // Заголовки столбцов СОР/СОЧ для этого предмета в выбранной четверти
                     const sumHeaders = sumEntries.map(se => {
                         const tag = se.kind === 'SOCH' ? 'СОЧ' : 'СОР';
-                        return `<th class="py-2 px-2 text-center border-l border-zinc-800 min-w-[78px]" title="${escapeHtml(se.topic)}">
-                            <div class="text-[11px] font-bold text-amber-300">${tag} (${se.dateShort})</div>
-                            <div class="text-[10px] text-zinc-400">макс. ${se.maxScore}</div>
+                        return `<th class="py-2 px-2 text-center border-l border-zinc-800 min-w-[92px]" title="${escapeHtml(se.topic)}">
+                            <button type="button" onclick="openJournalModal('${se.lessonId}', '${se.dateISO}')" class="text-[11px] font-bold text-amber-300 hover:underline block mx-auto">${tag} (${se.dateShort})</button>
+                            <button type="button" onclick="editAssessmentMaxScoreFromReport('${se.jKey}', ${se.maxScore})" class="text-[10px] text-zinc-400 hover:text-amber-300 underline decoration-dotted" title="Нажмите, чтобы изменить макс. балл">макс. ${se.maxScore}</button>
                         </th>`;
                     }).join('');
 
                     const rowsHtml = students.map((st, idx) => {
-                        const qCalc = calcStudentQuarterGrade(st.id, entries);
+                        const qCalc = calcStudentQuarterGrade(st.id, allEntries);
                         const annCalc = calcStudentAnnualMark(st.id, cls, subj);
 
                         const sumCells = sumEntries.map(se => {
-                            const r = se.recMap[st.id];
-                            if (!r || typeof r.grade !== 'number') {
-                                return `<td class="py-1.5 px-2 text-center border-l border-zinc-800/60 text-zinc-600">—</td>`;
-                            }
-                            const pct = Math.round((r.grade / se.maxScore) * 100);
-                            return `<td class="py-1.5 px-2 text-center border-l border-zinc-800/60 tabular-nums">
-                                <span class="font-bold text-white">${r.grade}</span>
-                                <span class="text-[10px] text-emerald-400 ml-0.5">(${pct}%)</span>
+                            const r = (state.journalRecords[se.jKey] || {})[st.id];
+                            const hasGrade = r && typeof r.grade === 'number';
+                            const pct = hasGrade && se.maxScore > 0 ? Math.round((r.grade / se.maxScore) * 100) : null;
+                            return `<td class="py-1 px-1.5 text-center border-l border-zinc-800/60 tabular-nums">
+                                <div class="inline-flex items-center justify-center gap-1">
+                                    <input type="number" data-col-jkey="${se.jKey}" min="0" max="${se.maxScore}" step="0.5" placeholder="—" value="${hasGrade ? r.grade : ''}" onchange="setGradesReportCellScore('${se.jKey}', '${st.id}', ${se.maxScore}, this.value, this)" onkeydown="handleGradesReportKeydown(event, this)" class="w-12 px-1 py-0.5 rounded bg-neutral-900 border border-zinc-700 focus:border-amber-400 text-center text-xs font-bold text-white outline-none">
+                                    ${pct !== null ? `<span class="text-[10px] text-emerald-400">${pct}%</span>` : ''}
+                                </div>
                             </td>`;
                         }).join('');
 
@@ -6739,17 +7041,30 @@
                         `;
                     }).join('');
 
+                    const firstTargetLesson = sumEntries[0] || (() => {
+                        const l = state.lessons.find(x => x.className === cls);
+                        return l ? { lessonId: l.id, dateISO: toInputDateValue(getDateForDayOfWeek(state.selectedMonday, l.day)) } : null;
+                    })();
+
                     return `
                         <div class="bg-neutral-950/90 border border-zinc-800 rounded-xl overflow-hidden">
                             <div class="px-4 py-2.5 bg-neutral-900 border-b border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <span class="text-xs font-extrabold text-amber-300">${escapeHtml(subj)}</span>
-                                    <span class="text-[11px] text-zinc-400">• ${qNum} четверть • СОР/СОЧ работ: ${sumEntries.length}</span>
+                                    <span class="text-[11px] text-zinc-400">• ${qNum} четверть • СОР/СОЧ по КТП: ${sumEntries.length} (баллы можно вводить прямо в ячейки)</span>
                                 </div>
-                                <button type="button" onclick="openSorAnalysisReportModal('${cls}', '${escapeHtml(subj)}', ${qNum})" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 transition self-start sm:self-auto">
-                                    <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
-                                    <span>Сформировать отчёт</span>
-                                </button>
+                                <div class="flex items-center gap-2 self-start sm:self-auto">
+                                    ${firstTargetLesson ? `
+                                        <button type="button" onclick="openJournalModal('${firstTargetLesson.lessonId}', '${firstTargetLesson.dateISO}')" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-400/35 text-xs font-bold inline-flex items-center gap-1 transition">
+                                            <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                                            <span>Журнал</span>
+                                        </button>
+                                    ` : ''}
+                                    <button type="button" onclick="openSorAnalysisReportModal('${cls}', '${escapeHtml(subj)}', ${qNum})" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 transition">
+                                        <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
+                                        <span>Сформировать отчёт</span>
+                                    </button>
+                                </div>
                             </div>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse text-xs">
@@ -7461,6 +7776,322 @@
         }
 
         // ==========================================
+        // 18.9. НАВИГАЦИЯ ПО ДАТАМ В ЖУРНАЛЕ, МАССОВЫЕ ДЕЙСТВИЯ, ИНЛАЙН-ПРАВКА СОР/СОЧ И БЭКАП JSON
+        // ==========================================
+        function shiftJournalLesson(delta) {
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            const [y, m, d] = ctx.dateISO.split('-').map(Number);
+            const cur = new Date(y, m - 1, d);
+            const cls = ctx.className;
+            const classDays = Array.from(new Set(
+                state.lessons.filter(l => l.className === cls).map(l => Number(l.day))
+            ));
+            if (classDays.length === 0) return;
+
+            for (let step = 1; step <= 21; step++) {
+                const probe = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + (delta > 0 ? step : -step));
+                const jsD = probe.getDay();
+                if (classDays.includes(jsD)) {
+                    const targetLesson = state.lessons.find(l => l.className === cls && Number(l.day) === jsD);
+                    if (targetLesson) {
+                        const iso = toInputDateValue(probe);
+                        state.selectedMonday = getMondayOfWeek(probe);
+                        openJournalModal(targetLesson.id, iso);
+                        return;
+                    }
+                }
+            }
+        }
+
+        function jumpJournalToDate(dateStr) {
+            if (!dateStr) return;
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            const [y, m, d] = dateStr.split('-').map(Number);
+            if (!y || !m || !d) return;
+            const dObj = new Date(y, m - 1, d);
+            if (dObj.getDay() === 0 || dObj.getDay() === 6) {
+                showToast('Выбран выходной день (Сб/Вс) — укажите будний день');
+                return;
+            }
+            const targetLesson = findLessonForClassOnDate(ctx.className, dObj);
+            if (!targetLesson) return;
+            state.selectedMonday = getMondayOfWeek(dObj);
+            openJournalModal(targetLesson.id, dateStr);
+        }
+
+        function markAllStudentsPresent() {
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+            const students = state.rosters[ctx.className] || [];
+            if (!state.journalRecords[key]) state.journalRecords[key] = {};
+            students.forEach(st => {
+                if (!state.journalRecords[key][st.id]) {
+                    state.journalRecords[key][st.id] = { status: 'present', grade: null, comment: '' };
+                } else {
+                    state.journalRecords[key][st.id].status = 'present';
+                }
+            });
+            saveState();
+            renderJournalModalContent();
+            showToast(`Отмечено присутствующими: ${students.length}`);
+        }
+
+        function clearCurrentJournalDate() {
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            if (!confirm(`Очистить все оценки и отметки посещаемости для ${ctx.className} за ${ctx.dateDisplay}?`)) return;
+            const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+            delete state.journalRecords[key];
+            saveState();
+            renderJournalModalContent();
+            renderAll();
+            showToast(`Журнал за ${ctx.dateDisplay} очищен`);
+        }
+
+        function toggleJournalImportPanel() {
+            const panel = document.getElementById('journal-import-panel');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+            if (!panel.classList.contains('hidden')) {
+                const ta = document.getElementById('journal-import-textarea');
+                if (ta) ta.focus();
+            }
+        }
+
+        function runJournalBulkImport() {
+            const ctx = state.activeJournalContext;
+            const ta = document.getElementById('journal-import-textarea');
+            if (!ctx || !ta) return;
+            const raw = ta.value.trim();
+            if (!raw) {
+                showToast('Вставьте таблицу или список оценок по датам');
+                return;
+            }
+            const multiRes = runMultiDateTextCommands(raw, ctx.className);
+            if (multiRes && multiRes.ok) {
+                ta.value = '';
+                toggleJournalImportPanel();
+                renderJournalModalContent();
+                if (state.journalTab === 'quarter') renderQuarterSummary();
+                showToast(multiRes.reply.split('\n')[0]);
+                return;
+            }
+            const singleRes = parseAssistantCommand(raw, { className: ctx.className, intent: 'grades' });
+            if (singleRes && singleRes.ok) {
+                ta.value = '';
+                toggleJournalImportPanel();
+                renderJournalModalContent();
+                if (state.journalTab === 'quarter') renderQuarterSummary();
+                showToast('Оценки внесены в журнал');
+            } else {
+                alert((multiRes && multiRes.reply) || (singleRes && singleRes.reply) || 'Не удалось распознать формат. Укажите даты (например 02.12, 04.12) и фамилии учеников.');
+            }
+        }
+
+        function editQuarterSummaryCell(jKey, studentId, kind, maxScore, studentName, dateShort) {
+            if (!state.journalRecords[jKey]) state.journalRecords[jKey] = {};
+            const curRec = state.journalRecords[jKey][studentId] || { status: 'present', grade: null, comment: '' };
+            const curVal = curRec.status === 'absent' ? 'Н' : (typeof curRec.grade === 'number' ? String(curRec.grade) : '');
+            const hint = kind === 'FO' ? 'балл 1–10, «Н» (отсутствовал) или пусто для очистки' : `балл 0–${maxScore}, «Н» или пусто`;
+            const input = prompt(`${studentName} (${dateShort}):\nВведите ${hint}:`, curVal);
+            if (input === null) return;
+            const trimmed = input.trim().toLowerCase();
+            if (trimmed === '') {
+                curRec.status = 'present';
+                curRec.grade = null;
+            } else if (trimmed === 'н' || trimmed === 'отс') {
+                curRec.status = 'absent';
+                curRec.grade = null;
+            } else {
+                const num = parseFloat(trimmed.replace(',', '.'));
+                if (isNaN(num)) {
+                    showToast('Некорректное значение');
+                    return;
+                }
+                const lim = kind === 'FO' ? 10 : (maxScore || 20);
+                curRec.status = 'present';
+                curRec.grade = Math.max(0, Math.min(lim, num));
+            }
+            state.journalRecords[jKey][studentId] = curRec;
+            saveState();
+            renderQuarterSummary();
+            showToast('Оценка обновлена');
+        }
+
+        // Авто-подтягивание плановых СОР/СОЧ из КТП за выбранную четверть для раздела «Оценки и отчёты»
+        function getPlannedAndRecordedAssessments(className, qNum, subjectName) {
+            const recorded = computeQuarterEntries(className, qNum, subjectName);
+            const sumEntries = recorded.filter(e => e.kind === 'SOR' || e.kind === 'SOCH');
+            const byDate = new Map(sumEntries.map(e => [e.dateISO, e]));
+
+            const [qStart, qEnd] = getQuarterBounds(qNum);
+            const cls = (className || '').toUpperCase();
+            let courseKey = null;
+            if (cls === '5В') {
+                courseKey = subjectName === 'Чтение и развитие речи' ? '5_home_read' : '5_home_rus';
+            } else if (cls.startsWith('6')) {
+                courseKey = subjectName === 'Русская литература' ? '6_lit' : '6_rus';
+            } else if (cls.startsWith('7')) {
+                courseKey = subjectName === 'Русская литература' ? '7_lit' : '7_rus';
+            }
+
+            const ktpList = (courseKey && KTP_DATABASE[courseKey]) ? KTP_DATABASE[courseKey] : [];
+            ktpList.forEach(item => {
+                const topic = item[2] || '';
+                if (!/СОР|СОЧ/i.test(topic)) return;
+                const dObj = parseDDMMYYYY(item[1]);
+                if (dObj < qStart || dObj > qEnd) return;
+                const dateISO = toInputDateValue(dObj);
+                if (byDate.has(dateISO)) return;
+
+                const targetLesson = findLessonForClassOnDate(className, dObj);
+                if (!targetLesson) return;
+                const jKey = getJournalKey(dateISO, targetLesson.id);
+                const cfg = getLessonSorConfig(jKey, topic);
+                const kind = /СОЧ/i.test(topic) ? 'SOCH' : 'SOR';
+
+                const entry = {
+                    jKey,
+                    dateISO,
+                    dateShort: formatDateShort(dObj),
+                    lessonId: targetLesson.id,
+                    kind,
+                    maxScore: cfg.maxScore || (kind === 'SOCH' ? 20 : 15),
+                    topic,
+                    recMap: state.journalRecords[jKey] || {}
+                };
+                byDate.set(dateISO, entry);
+            });
+
+            const allSum = Array.from(byDate.values()).sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+            const foEntries = recorded.filter(e => e.kind === 'FO');
+            return { allEntries: [...foEntries, ...allSum], sumEntries: allSum };
+        }
+
+        function setGradesReportCellScore(jKey, studentId, maxScore, rawVal, inputEl) {
+            if (!state.sorSochConfigs[jKey]) {
+                state.sorSochConfigs[jKey] = { enabled: true, maxScore: maxScore || 20 };
+            }
+            if (!state.journalRecords[jKey]) state.journalRecords[jKey] = {};
+            if (!state.journalRecords[jKey][studentId]) {
+                state.journalRecords[jKey][studentId] = { status: 'present', grade: null, comment: '' };
+            }
+
+            if (rawVal === '' || rawVal === null) {
+                state.journalRecords[jKey][studentId].grade = null;
+            } else {
+                let num = parseFloat(String(rawVal).replace(',', '.'));
+                if (isNaN(num)) return;
+                num = Math.max(0, Math.min(maxScore, num));
+                if (inputEl) inputEl.value = String(num);
+                state.journalRecords[jKey][studentId].status = 'present';
+                state.journalRecords[jKey][studentId].grade = num;
+            }
+            saveState();
+            renderGradesAndReportsSection();
+        }
+
+        function handleGradesReportKeydown(e, inputEl) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const colKey = inputEl.getAttribute('data-col-jkey');
+                const sameCol = Array.from(document.querySelectorAll(`input[data-col-jkey="${colKey}"]`));
+                const idx = sameCol.indexOf(inputEl);
+                if (idx !== -1 && idx + 1 < sameCol.length) {
+                    sameCol[idx + 1].focus();
+                    sameCol[idx + 1].select();
+                } else {
+                    inputEl.blur();
+                }
+            }
+        }
+
+        function editAssessmentMaxScoreFromReport(jKey, currentMax) {
+            const val = prompt('Укажите максимальный балл для этой работы (СОР/СОЧ):', String(currentMax));
+            if (val === null) return;
+            const num = parseFloat(val.replace(',', '.'));
+            if (isNaN(num) || num <= 0) {
+                showToast('Введите положительное число');
+                return;
+            }
+            state.sorSochConfigs[jKey] = { enabled: true, maxScore: num };
+            saveState();
+            renderGradesAndReportsSection();
+            showToast(`Макс. балл обновлён: ${num}`);
+        }
+
+        function exportFullBackupJson() {
+            const payload = {
+                version: 'portal-2026-2027-backup',
+                exportedAt: new Date().toISOString(),
+                data: {
+                    lessons: state.lessons,
+                    rosters: state.rosters,
+                    journalRecords: state.journalRecords,
+                    sorSochConfigs: state.sorSochConfigs,
+                    lessonMaterials: state.lessonMaterials,
+                    lessonNotesByDate: state.lessonNotesByDate,
+                    completedByDate: state.completedByDate,
+                    ktpOffsets: state.ktpOffsets,
+                    driveFiles: state.driveFiles,
+                    aiReflections: state.aiReflections,
+                    aiSources: state.aiSources,
+                    showGaps: state.showGaps
+                }
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `portal-backup-${toInputDateValue(new Date())}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Резервная копия (.json) скачана');
+        }
+
+        function triggerImportBackupJson() {
+            const inp = document.getElementById('backup-json-input');
+            if (inp) { inp.value = ''; inp.click(); }
+        }
+
+        function importFullBackupJsonFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || '{}'));
+                    const d = parsed.data || parsed;
+                    if (!d || typeof d !== 'object') throw new Error('Неверный формат файла');
+                    if (Array.isArray(d.lessons) && d.lessons.length > 0) state.lessons = deduplicateLessonsList(d.lessons);
+                    if (d.rosters) state.rosters = d.rosters;
+                    if (d.journalRecords) state.journalRecords = d.journalRecords;
+                    if (d.sorSochConfigs) state.sorSochConfigs = d.sorSochConfigs;
+                    if (d.lessonMaterials) state.lessonMaterials = d.lessonMaterials;
+                    if (d.lessonNotesByDate) state.lessonNotesByDate = d.lessonNotesByDate;
+                    if (d.completedByDate) state.completedByDate = d.completedByDate;
+                    if (d.ktpOffsets) state.ktpOffsets = d.ktpOffsets;
+                    if (Array.isArray(d.driveFiles)) state.driveFiles = d.driveFiles;
+                    if (Array.isArray(d.aiReflections)) state.aiReflections = d.aiReflections;
+                    if (Array.isArray(d.aiSources)) state.aiSources = d.aiSources;
+                    saveState();
+                    renderAll();
+                    if (state.activeMainSection === 'grades_reports') renderGradesAndReportsSection();
+                    if (state.activeMainSection === 'drive') renderDriveRepository();
+                    if (state.activeMainSection === 'ai_coach') { renderAiMemoryList(); renderAiSourcesList(); }
+                    showToast('Данные успешно восстановлены из резервной копии!');
+                } catch (err) {
+                    alert('Ошибка восстановления файла: ' + err.message);
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // ==========================================
         // 19. ИНИЦИАЛИЗАЦИЯ ПОРТАЛА ПРИ ЗАГРУЗКЕ
         // ==========================================
         window.onload = function () {
@@ -7495,9 +8126,9 @@
 <style>
   #cloud-wrap {
     position: fixed;
-    right: 20px;
-    bottom: 76px;
-    z-index: 99999;
+    left: 20px;
+    bottom: 20px;
+    z-index: 45;
     font-family: system-ui, -apple-system, sans-serif;
     font-size: 13px;
   }
@@ -7519,19 +8150,18 @@
   #cloud-panel {
     display: none;
     position: absolute;
-    right: 0;
+    left: 0;
     bottom: 44px;
     background: #1e293b;
     color: #f8fafc;
     border: 1px solid #475569;
     border-radius: 12px;
     padding: 10px;
-    width: 220px;
+    width: 230px;
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
     flex-direction: column;
     gap: 8px;
   }
-  #cloud-wrap:hover #cloud-panel,
   #cloud-panel.open {
     display: flex;
   }
