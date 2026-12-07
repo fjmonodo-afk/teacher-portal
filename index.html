@@ -4382,7 +4382,7 @@
             if (window.lucide) lucide.createIcons();
         }
 
-async function callGeminiCoachApi(userPrompt) {
+        async function callGeminiCoachApi(userPrompt) {
             const ctx = getSelectedAiLessonContext();
             const relevantMemory = state.aiReflections
                 .filter(r => !ctx || r.className === ctx.className)
@@ -4432,6 +4432,8 @@ async function callGeminiCoachApi(userPrompt) {
                 return `Не удалось связаться с сервером ИИ: ${err.message}`;
             }
         }
+
+        async function sendMessageToAiCoach(userText) {
             const sendBtn = document.getElementById('ai-coach-send-btn');
             aiCoachChatHistory.push({ role: 'user', text: userText });
             renderAiCoachChat();
