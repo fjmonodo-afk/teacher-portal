@@ -3086,7 +3086,6 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         }
-
         // ==========================================
         // 9. МОДАЛЬНОЕ ОКНО: РЕДАКТИРОВАНИЕ / ДОБАВЛЕНИЕ УРОКА
         // ==========================================
@@ -4499,9 +4498,8 @@
                 };
             }
 
-            if (/(оценк|балл|журнал|посещ|был|присутств)/i.test(lower) || /[,;]\s*[А-ЯЁа-яёA-Za-z]+\s+\d+/.test(payload)) {
-                const items = payload.split(/[,;
-]+/).map(x => x.trim()).filter(Boolean);
+            if (/\b(оценк|балл|журнал|посещ|был|присутств)/i.test(lower) || /[,;]\s*[А-ЯЁа-яёA-Za-z]+\s+\d+/.test(payload)) {
+                const items = payload.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
                 const applied = [];
                 const skipped = [];
                 items.forEach(chunk => {
@@ -4517,26 +4515,22 @@
                 if (applied.length > 0) {
                     saveState();
                     renderAll();
-                    const skipNote = skipped.length > 0 ? `
-Не распознано/не найдено: ${skipped.join(', ')}` : '';
+                    const skipNote = skipped.length > 0 ? `\nНе распознано/не найдено: ${skipped.join(', ')}` : '';
                     return {
                         ok: true,
-                        reply: `Внёс в журнал (${targetLesson.className}, ${dateDisplay}):
-✅ ${applied.join(', ')}${skipNote}`
+                        reply: `Внёс в журнал (${targetLesson.className}, ${dateDisplay}):\n✅ ${applied.join(', ')}${skipNote}`
                     };
                 }
             }
 
             const noteKey = getMaterialsKey(dateISO, targetLesson.id);
             const existingNote = state.lessonNotesByDate[noteKey] || '';
-            state.lessonNotesByDate[noteKey] = existingNote ? `${existingNote}
-${payload}` : payload;
+            state.lessonNotesByDate[noteKey] = existingNote ? `${existingNote}\n${payload}` : payload;
             saveState();
             renderAll();
             return {
                 ok: true,
-                reply: `Внёс заметку на ${dayName} (${dateDisplay}, ${targetLesson.start}) для ${targetLesson.className}:
-📌 ${payload}`
+                reply: `Внёс заметку на ${dayName} (${dateDisplay}, ${targetLesson.start}) для ${targetLesson.className}:\n📌 ${payload}`
             };
         }
 
@@ -4608,9 +4602,7 @@ ${payload}` : payload;
                     if (cmdMatch && cmdMatch[1]) {
                         const appliedRes = parseAssistantCommand(cmdMatch[1].trim());
                         if (appliedRes && appliedRes.ok) {
-                            botReply = botReply.replace(/КОМАНДА:\s*.+$/im, '').trim() + `
-
-${appliedRes.reply}`;
+                            botReply = botReply.replace(/КОМАНДА:\s*.+$/im, '').trim() + `\n\n${appliedRes.reply}`;
                             showToast('Данные с фото внесены в портал');
                         }
                     }
