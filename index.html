@@ -90,6 +90,11 @@
                 <span class="truncate">ИИ-методист</span>
                 <span id="nav-ai-count" class="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-600/20 text-red-300 border border-red-500/30">0</span>
             </button>
+            <button onclick="switchMainSection('grades_reports')" data-nav-section="grades_reports" class="nav-section-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold text-zinc-300 hover:bg-neutral-800 hover:text-white transition">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                <span class="truncate">Оценки и отчёты</span>
+                <span id="nav-reports-count" class="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">4</span>
+            </button>
 
             <div class="pt-4 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Быстрые инструменты</div>
             <button onclick="openKtpBrowserModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-zinc-300 hover:bg-neutral-800 hover:text-amber-300 transition">
@@ -190,7 +195,7 @@
             </div>
 
             <!-- Мобильная панель переключения разделов -->
-            <div class="lg:hidden grid grid-cols-3 gap-1.5 mt-3 pt-2.5 border-t border-zinc-800/80">
+            <div class="lg:hidden grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-3 pt-2.5 border-t border-zinc-800/80">
                 <button onclick="switchMainSection('schedule')" data-nav-section="schedule" class="nav-section-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-bold bg-amber-400 text-neutral-950">
                     <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i>
                     <span>Расписание</span>
@@ -202,6 +207,10 @@
                 <button onclick="switchMainSection('ai_coach')" data-nav-section="ai_coach" class="nav-section-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold bg-neutral-950 text-zinc-300 border border-zinc-800">
                     <i data-lucide="sparkles" class="w-3.5 h-3.5 text-red-400"></i>
                     <span>ИИ-методист</span>
+                </button>
+                <button onclick="switchMainSection('grades_reports')" data-nav-section="grades_reports" class="nav-section-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl text-xs font-semibold bg-neutral-950 text-zinc-300 border border-zinc-800">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span>Оценки и отчёт</span>
                 </button>
             </div>
         </div>
@@ -554,6 +563,117 @@
             </div>
         </div>
     </section>
+
+    <!-- ========================================== -->
+    <!-- РАЗДЕЛ 4: ОЦЕНКИ И ОТЧЁТЫ СОР/СОЧ ПО КЛАССАМ -->
+    <!-- ========================================== -->
+    <section id="section-grades_reports" class="hidden max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 pb-24 flex-1 space-y-5">
+        <!-- Верхний баннер управления четвертями, предметами и отчётами -->
+        <div class="bg-gradient-to-r from-neutral-900 via-red-950/60 to-amber-950/50 border border-amber-400/30 rounded-2xl p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-md no-print">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-lg font-bold text-white">Оценки за СОР, СОЧ, четвертные и годовые по классам</h2>
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/35">КГУ «ОШ № 48» • Шаблон анализа</span>
+                </div>
+                <p class="text-xs sm:text-sm text-zinc-400 max-w-3xl">
+                    Сводка по всем классам (7Б, 6В, 6Г, 5В): баллы СОР и СОЧ, четвертные и годовые оценки. Нажмите <strong class="text-amber-300">«Сформировать отчёт»</strong> в карточке нужного класса для получения официального анализа по вашему шаблону.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div class="flex items-center gap-1.5 bg-neutral-950 border border-zinc-800 rounded-xl p-1">
+                    <button type="button" onclick="setReportsQuarter(1)" data-rep-q="1" class="rep-q-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">I четв.</button>
+                    <button type="button" onclick="setReportsQuarter(2)" data-rep-q="2" class="rep-q-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-400 text-neutral-950 transition">II четв.</button>
+                    <button type="button" onclick="setReportsQuarter(3)" data-rep-q="3" class="rep-q-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">III четв.</button>
+                    <button type="button" onclick="setReportsQuarter(4)" data-rep-q="4" class="rep-q-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">IV четв.</button>
+                </div>
+
+                <select id="reports-subject-filter" onchange="renderGradesAndReportsSection()" class="rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-amber-400">
+                    <option value="ALL">Все предметы класса</option>
+                    <option value="Русский язык">Русский язык</option>
+                    <option value="Русская литература">Русская литература</option>
+                    <option value="Чтение и развитие речи">Чтение и развитие речи</option>
+                </select>
+
+                <button type="button" onclick="openAnnualSummaryModal()" class="px-3.5 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-400/35 text-xs font-bold inline-flex items-center gap-1.5 transition">
+                    <i data-lucide="award" class="w-4 h-4"></i>
+                    <span>Годовые оценки</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Контейнер карточек по каждому классу -->
+        <div id="grades-classes-container" class="space-y-5"></div>
+    </section>
+
+    <!-- Модальное окно: Формирование отчёта по шаблону анализа СОР и СОЧ -->
+    <div id="sor-report-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[70] hidden items-center justify-center p-3 sm:p-4">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/35 w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-zinc-800 bg-neutral-950 flex items-center justify-between gap-3 shrink-0 no-print">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="bg-gradient-to-br from-amber-400 to-red-600 text-neutral-950 p-2 rounded-xl shrink-0">
+                        <i data-lucide="file-text" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="sor-report-modal-title" class="text-base sm:text-lg font-bold text-white truncate">Анализ результатов СОР и СОЧ</h3>
+                        <p class="text-[11px] text-zinc-400">Редактируемый официальный отчёт • Экспорт в Word (.doc), копирование и печать</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    <button type="button" id="sor-report-ai-btn" onclick="enrichSorReportWithAi()" class="px-3 py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/35 text-xs font-bold inline-flex items-center gap-1 transition" title="Сформировать текст затруднений, причин и плана работы через ИИ">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span id="sor-report-ai-label">Уточнить через ИИ</span>
+                    </button>
+                    <button type="button" onclick="copySorReportText()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-zinc-200 border border-zinc-700 text-xs font-bold inline-flex items-center gap-1 transition">
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Копировать</span>
+                    </button>
+                    <button type="button" onclick="downloadSorReportDoc()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-bold inline-flex items-center gap-1 transition">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Скачать (.doc)</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 text-xs font-bold inline-flex items-center gap-1 transition">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>Печать</span>
+                    </button>
+                    <button type="button" onclick="closeSorReportModal()" class="text-zinc-400 hover:text-amber-400 p-1.5 rounded-lg transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Бланк отчёта (белый лист формата документа, редактируемый перед печатью/выгрузкой) -->
+            <div class="overflow-y-auto p-4 sm:p-8 bg-neutral-950/90 flex-1">
+                <div id="sor-report-paper" contenteditable="true" class="bg-white text-neutral-950 rounded-xl shadow-2xl p-6 sm:p-10 max-w-4xl mx-auto space-y-4 text-xs sm:text-sm leading-relaxed outline-none ring-1 ring-zinc-300"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Годовые оценки по всем классам -->
+    <div id="annual-grades-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[70] hidden items-center justify-center p-3 sm:p-4">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/35 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-zinc-800 bg-neutral-950 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-amber-400/15 border border-amber-400/35 p-2 rounded-xl text-amber-400">
+                        <i data-lucide="award" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Годовые оценки по классам (2026–2027)</h3>
+                        <p class="text-[11px] text-zinc-400">Сводка четвертных оценок (I–IV четверти) и расчёт годовой оценки</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="copyAnnualGradesForExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 text-xs font-bold transition">
+                        📋 В Excel
+                    </button>
+                    <button type="button" onclick="closeAnnualGradesModal()" class="text-zinc-400 hover:text-amber-400 p-1.5 rounded-lg transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="annual-grades-body" class="p-5 overflow-y-auto flex-1 space-y-5 bg-neutral-950"></div>
+        </div>
+    </div>
 
     </div> <!-- Конец правой рабочей области портала -->
 
@@ -1875,6 +1995,7 @@
             completedMigratedToDate: false,
             onlyToday: false,
             journalTab: 'lesson',
+            reportsQuarter: 2,
             bellEnabled: false,
             driveFiles: [],
             aiReflections: [],
@@ -4356,7 +4477,7 @@
         // ==========================================
         function switchMainSection(sectionKey) {
             state.activeMainSection = sectionKey;
-            const sections = ['schedule', 'drive', 'ai_coach'];
+            const sections = ['schedule', 'drive', 'ai_coach', 'grades_reports'];
             sections.forEach(sec => {
                 const el = document.getElementById(`section-${sec}`);
                 if (!el) return;
@@ -4370,7 +4491,8 @@
             const titleMap = {
                 schedule: 'Расписание и КТП',
                 drive: 'Хранилище • Google Диск',
-                ai_coach: 'ИИ-методист и рефлексия'
+                ai_coach: 'ИИ-методист и рефлексия',
+                grades_reports: 'Оценки (СОР/СОЧ, четверть, год) и отчёты'
             };
             const headerTitle = document.getElementById('header-main-title');
             if (headerTitle) {
@@ -4398,6 +4520,8 @@
                 renderAiMemoryList();
                 renderAiSourcesList();
                 renderAiCoachChat();
+            } else if (sectionKey === 'grades_reports') {
+                renderGradesAndReportsSection();
             }
             if (window.lucide) lucide.createIcons();
         }
@@ -4405,8 +4529,11 @@
         function updateSidebarCounters() {
             const driveCnt = document.getElementById('nav-drive-count');
             const aiCnt = document.getElementById('nav-ai-count');
+            const repCnt = document.getElementById('nav-reports-count');
             if (driveCnt) driveCnt.textContent = state.driveFiles.length;
             if (aiCnt) aiCnt.textContent = state.aiReflections.length + state.aiSources.length;
+            const clsCount = Object.keys(state.rosters || {}).length || 4;
+            if (repCnt) repCnt.textContent = String(clsCount);
         }
 
         // ==========================================
@@ -5907,6 +6034,611 @@
             if (goals) {
                 sendMessageToAiCoach(`Подбери 2–3 конкретных задания и быструю рефлексию для урока в ${ctx.className} по теме «${ctx.ktpTopic}», строго опираясь на цели КСП, которые я добавил в материалы урока.`);
             }
+        }
+
+
+        // ==========================================
+        // 18.8. ОЦЕНКИ (СОР/СОЧ, ЧЕТВЕРТЬ, ГОД) И ОТЧЁТЫ ПО ШАБЛОНУ
+        // ==========================================
+        let currentSorReportState = null;
+
+        function setReportsQuarter(qNum) {
+            state.reportsQuarter = Number(qNum) || 2;
+            document.querySelectorAll('.rep-q-btn').forEach(btn => {
+                const val = Number(btn.getAttribute('data-rep-q'));
+                if (val === state.reportsQuarter) {
+                    btn.className = 'rep-q-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-400 text-neutral-950 transition';
+                } else {
+                    btn.className = 'rep-q-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+                }
+            });
+            renderGradesAndReportsSection();
+        }
+
+        function getSubjectsForClass(className) {
+            const found = new Set();
+            (state.lessons || []).forEach(l => {
+                if (l.className === className) {
+                    const info = getLessonKtpInfo(l, state.selectedMonday || new Date());
+                    if (info.subjectName) found.add(info.subjectName);
+                }
+            });
+            if (found.size === 0) {
+                if (className === '5В') {
+                    found.add('Русский язык');
+                    found.add('Чтение и развитие речи');
+                } else {
+                    found.add('Русский язык');
+                    found.add('Русская литература');
+                }
+            }
+            return Array.from(found);
+        }
+
+        function calcStudentAnnualMark(studentId, className, subj) {
+            const qMarks = [];
+            for (let q = 1; q <= 4; q++) {
+                const entries = computeQuarterEntries(className, q, subj);
+                const calc = calcStudentQuarterGrade(studentId, entries);
+                const numMark = Number(calc.mark);
+                qMarks.push({
+                    q,
+                    markStr: calc.mark,
+                    pct: calc.finalPct,
+                    num: (!isNaN(numMark) && numMark >= 2 && numMark <= 5) ? numMark : null
+                });
+            }
+            const valid = qMarks.filter(x => x.num !== null);
+            if (valid.length === 0) {
+                return { qMarks, avgNum: null, annualMark: '—' };
+            }
+            const avg = valid.reduce((acc, x) => acc + x.num, 0) / valid.length;
+            const annualMark = String(Math.round(avg));
+            return { qMarks, avgNum: avg.toFixed(2), annualMark };
+        }
+
+        function renderGradesAndReportsSection() {
+            const container = document.getElementById('grades-classes-container');
+            if (!container) return;
+
+            const qNum = state.reportsQuarter || 2;
+            const subjFilter = document.getElementById('reports-subject-filter')?.value || 'ALL';
+            const classes = Array.from(new Set(['7Б', '6В', '6Г', '5В', ...Object.keys(state.rosters || {})]));
+
+            container.innerHTML = classes.map(cls => {
+                const students = state.rosters[cls] || [];
+                const classSubjects = getSubjectsForClass(cls);
+                const activeSubjects = subjFilter === 'ALL'
+                    ? classSubjects
+                    : classSubjects.filter(s => s === subjFilter);
+
+                if (activeSubjects.length === 0) {
+                    return '';
+                }
+
+                const subjectBlocksHtml = activeSubjects.map(subj => {
+                    const entries = computeQuarterEntries(cls, qNum, subj);
+                    const sumEntries = entries.filter(e => e.kind === 'SOR' || e.kind === 'SOCH');
+
+                    // Заголовки столбцов СОР/СОЧ для этого предмета в выбранной четверти
+                    const sumHeaders = sumEntries.map(se => {
+                        const tag = se.kind === 'SOCH' ? 'СОЧ' : 'СОР';
+                        return `<th class="py-2 px-2 text-center border-l border-zinc-800 min-w-[78px]" title="${escapeHtml(se.topic)}">
+                            <div class="text-[11px] font-bold text-amber-300">${tag} (${se.dateShort})</div>
+                            <div class="text-[10px] text-zinc-400">макс. ${se.maxScore}</div>
+                        </th>`;
+                    }).join('');
+
+                    const rowsHtml = students.map((st, idx) => {
+                        const qCalc = calcStudentQuarterGrade(st.id, entries);
+                        const annCalc = calcStudentAnnualMark(st.id, cls, subj);
+
+                        const sumCells = sumEntries.map(se => {
+                            const r = se.recMap[st.id];
+                            if (!r || typeof r.grade !== 'number') {
+                                return `<td class="py-1.5 px-2 text-center border-l border-zinc-800/60 text-zinc-600">—</td>`;
+                            }
+                            const pct = Math.round((r.grade / se.maxScore) * 100);
+                            return `<td class="py-1.5 px-2 text-center border-l border-zinc-800/60 tabular-nums">
+                                <span class="font-bold text-white">${r.grade}</span>
+                                <span class="text-[10px] text-emerald-400 ml-0.5">(${pct}%)</span>
+                            </td>`;
+                        }).join('');
+
+                        const qMarkCls = qCalc.mark === '5' ? 'bg-emerald-500/20 text-emerald-300' : (qCalc.mark === '4' ? 'bg-amber-400/20 text-amber-300' : (qCalc.mark === '3' ? 'bg-orange-500/20 text-orange-300' : (qCalc.mark === '2' ? 'bg-red-600/25 text-red-300' : 'text-zinc-500')));
+                        const annMarkCls = annCalc.annualMark === '5' ? 'bg-emerald-500 text-neutral-950' : (annCalc.annualMark === '4' ? 'bg-amber-400 text-neutral-950' : (annCalc.annualMark === '3' ? 'bg-orange-500 text-neutral-950' : (annCalc.annualMark === '2' ? 'bg-red-600 text-white' : 'bg-neutral-800 text-zinc-500')));
+
+                        return `
+                            <tr class="hover:bg-neutral-900/90 border-t border-zinc-800/70">
+                                <td class="py-1.5 px-2.5 text-zinc-500 font-bold text-xs">${idx + 1}</td>
+                                <td class="py-1.5 px-2.5 font-semibold text-white text-xs whitespace-nowrap">
+                                    <button type="button" onclick="openStudentCardModal('${cls}', '${st.id}')" class="hover:text-amber-300 underline decoration-dotted decoration-zinc-600 underline-offset-2">${escapeHtml(st.name)}</button>
+                                </td>
+                                ${sumCells}
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-700 text-xs tabular-nums text-zinc-200">${qCalc.finalPct !== null ? `${qCalc.finalPct}%` : '—'}</td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-800">
+                                    <span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold ${qMarkCls}">${qCalc.mark}</span>
+                                </td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-800">
+                                    <span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold ${annMarkCls}" title="${annCalc.avgNum ? 'Среднее по четвертям: ' + annCalc.avgNum : 'Нет данных за четверти'}">${annCalc.annualMark}</span>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="bg-neutral-950/90 border border-zinc-800 rounded-xl overflow-hidden">
+                            <div class="px-4 py-2.5 bg-neutral-900 border-b border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-extrabold text-amber-300">${escapeHtml(subj)}</span>
+                                    <span class="text-[11px] text-zinc-400">• ${qNum} четверть • СОР/СОЧ работ: ${sumEntries.length}</span>
+                                </div>
+                                <button type="button" onclick="openSorAnalysisReportModal('${cls}', '${escapeHtml(subj)}', ${qNum})" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 transition self-start sm:self-auto">
+                                    <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
+                                    <span>Сформировать отчёт</span>
+                                </button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-xs">
+                                    <thead>
+                                        <tr class="bg-neutral-950 text-zinc-400 border-b border-zinc-800">
+                                            <th class="py-2 px-2.5 w-8">№</th>
+                                            <th class="py-2 px-2.5 min-w-[175px]">Ученик</th>
+                                            ${sumHeaders}
+                                            <th class="py-2 px-2 text-center border-l border-zinc-700 text-zinc-200">Итог %</th>
+                                            <th class="py-2 px-2 text-center border-l border-zinc-800 text-amber-300">${qNum} четв.</th>
+                                            <th class="py-2 px-2 text-center border-l border-zinc-800 text-emerald-300">Год</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${rowsHtml || `<tr><td colspan="6" class="py-4 text-center text-zinc-500">Нет учащихся в списке класса</td></tr>`}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const style = getClassStyle(cls);
+                return `
+                    <div class="bg-neutral-900 border ${style.border} rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-md">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-sm font-extrabold px-3 py-1 rounded-xl ${style.badgeBg} ${style.badgeText}">${escapeHtml(cls)} класс</span>
+                                <span class="text-xs font-semibold text-zinc-400">Учащихся: <strong class="text-white">${students.length}</strong></span>
+                            </div>
+                            <span class="text-[11px] text-zinc-500">Формула четверти: 25% ФО + 25% СОР + 50% СОЧ</span>
+                        </div>
+                        <div class="space-y-3">${subjectBlocksHtml}</div>
+                    </div>
+                `;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function getKtpGoalsForReport(className, subjectName, qNum) {
+            const clsUpper = (className || '').toUpperCase();
+            const isLit = /литератур|чтение/i.test(subjectName);
+            let courseKey = null;
+            if (clsUpper === '5В') courseKey = isLit ? '5_home_read' : '5_home_rus';
+            else if (clsUpper.startsWith('6')) courseKey = isLit ? '6_lit' : '6_rus';
+            else if (clsUpper.startsWith('7')) courseKey = isLit ? '7_lit' : '7_rus';
+
+            const [qStart, qEnd] = getQuarterBounds(qNum);
+            const list = (courseKey && KTP_DATABASE[courseKey]) ? KTP_DATABASE[courseKey] : [];
+            const topicsInQ = list.filter(item => {
+                const d = parseDDMMYYYY(item[1]);
+                return d >= qStart && d <= qEnd;
+            });
+
+            const sorItems = topicsInQ.filter(x => /СОР/i.test(x[2]) && !/СОЧ/i.test(x[2]));
+            const sochItems = topicsInQ.filter(x => /СОЧ/i.test(x[2]));
+
+            const rows = [];
+            sorItems.forEach((sItem, i) => {
+                rows.push({
+                    label: `СОР ${i + 1}`,
+                    kind: 'SOR',
+                    topic: sItem[2],
+                    achieved: `Выполнение заданий раздела «${sItem[2]}» на базовом уровне`,
+                    difficulties: `Затруднения при применении правил и анализе текста по теме «${sItem[2]}»`
+                });
+            });
+            if (rows.length === 0) {
+                rows.push({
+                    label: 'СОР 1',
+                    kind: 'SOR',
+                    topic: topicsInQ[0] ? topicsInQ[0][2] : 'Раздел четверти',
+                    achieved: 'Выполнение заданий по изученному разделу на уровне требований программы',
+                    difficulties: 'Недостаточная точность при распознавании признаков изученных понятий'
+                });
+            }
+            rows.push({
+                label: 'СОЧ',
+                kind: 'SOCH',
+                topic: sochItems[0] ? sochItems[0][2] : `Итоговое суммативное оценивание за ${qNum} четверть`,
+                achieved: 'Работа с текстом, понимание основной мысли и выполнение типовых заданий программы',
+                difficulties: 'Затруднения при комплексном анализе текста, работе с терминами и самопроверке'
+            });
+            return rows;
+        }
+
+        function computeAssessmentRowStats(entry, students) {
+            const totalStudents = students.length;
+            let written = 0;
+            let low = 0, mid = 0, high = 0;
+            let goodCount = 0, passCount = 0;
+
+            if (entry && entry.recMap) {
+                students.forEach(st => {
+                    const r = entry.recMap[st.id];
+                    if (!r || typeof r.grade !== 'number') return;
+                    written++;
+                    const maxSc = entry.maxScore || 20;
+                    const pct = (r.grade / maxSc) * 100;
+                    if (pct < 40) low++;
+                    else if (pct < 85) mid++;
+                    else high++;
+
+                    if (pct >= 65) goodCount++;
+                    if (pct >= 40) passCount++;
+                });
+            }
+
+            const qualityPct = written > 0 ? ((goodCount / written) * 100).toFixed(2) : '0.00';
+            const passPct = written > 0 ? ((passCount / written) * 100).toFixed(2) : '0.00';
+
+            return {
+                written: written > 0 ? written : totalStudents,
+                maxScore: entry ? entry.maxScore : 20,
+                low: written > 0 ? low : 0,
+                mid: written > 0 ? mid : 0,
+                high: written > 0 ? high : 0,
+                qualityPct: Number(qualityPct),
+                passPct: Number(passPct),
+                hasRealGrades: written > 0
+            };
+        }
+
+        function openSorAnalysisReportModal(className, subjectName, qNum) {
+            const students = state.rosters[className] || [];
+            const entries = computeQuarterEntries(className, qNum, subjectName);
+            const sorEntries = entries.filter(e => e.kind === 'SOR');
+            const sochEntry = entries.find(e => e.kind === 'SOCH') || null;
+            const goalRows = getKtpGoalsForReport(className, subjectName, qNum);
+
+            const tableRows = goalRows.map((g, idx) => {
+                let matchedEntry = null;
+                if (g.kind === 'SOCH') {
+                    matchedEntry = sochEntry;
+                } else {
+                    const sorIdx = goalRows.slice(0, idx + 1).filter(x => x.kind === 'SOR').length - 1;
+                    matchedEntry = sorEntries[sorIdx] || null;
+                }
+                const st = computeAssessmentRowStats(matchedEntry, students);
+                return {
+                    label: g.label,
+                    topic: g.topic,
+                    achieved: g.achieved,
+                    difficulties: g.difficulties,
+                    ...st
+                };
+            });
+
+            const avgQuality = tableRows.length > 0
+                ? (tableRows.reduce((s, r) => s + r.qualityPct, 0) / tableRows.length).toFixed(2)
+                : '0.00';
+            const avgPass = tableRows.length > 0
+                ? (tableRows.reduce((s, r) => s + r.passPct, 0) / tableRows.length).toFixed(2)
+                : '0.00';
+
+            const sumWritten = tableRows.reduce((s, r) => s + r.written, 0) || 1;
+            const highShare = ((tableRows.reduce((s, r) => s + r.high, 0) / sumWritten) * 100).toFixed(2);
+            const midShare = ((tableRows.reduce((s, r) => s + r.mid, 0) / sumWritten) * 100).toFixed(2);
+            const lowShare = ((tableRows.reduce((s, r) => s + r.low, 0) / sumWritten) * 100).toFixed(2);
+
+            currentSorReportState = { className, subjectName, qNum, studentsCount: students.length };
+
+            const rowsHtml = tableRows.map(r => `
+                <tr>
+                    <td style="border:1px solid #444;padding:6px 8px;font-weight:700;">${escapeHtml(r.label)}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.written}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.maxScore}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.low}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.mid}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${r.high}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;text-align:center;font-weight:600;">${r.qualityPct}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;text-align:center;font-weight:600;">${r.passPct}</td>
+                </tr>
+            `).join('');
+
+            const goalsRowsHtml = tableRows.map(r => `
+                <tr>
+                    <td style="border:1px solid #444;padding:6px 8px;font-weight:700;">${escapeHtml(r.label)}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;">${escapeHtml(r.achieved)}</td>
+                    <td style="border:1px solid #444;padding:6px 8px;">${escapeHtml(r.difficulties)}</td>
+                </tr>
+            `).join('');
+
+            const paper = document.getElementById('sor-report-paper');
+            document.getElementById('sor-report-modal-title').textContent = `Анализ СОР и СОЧ • ${className} класс • ${subjectName} (${qNum} четв.)`;
+
+            paper.innerHTML = `
+                <div style="text-align:center;font-weight:600;margin-bottom:6px;">
+                    Коммунальное государственное учреждение «Общеобразовательная школа №48» отдела образования города Караганды управления образования Карагандинской области
+                </div>
+                <div style="text-align:center;font-size:11px;color:#555;border-bottom:1px solid #999;padding-bottom:8px;margin-bottom:12px;">
+                    (наименование организации образования)
+                </div>
+
+                <h2 style="text-align:center;font-size:15px;font-weight:700;line-height:1.4;margin-bottom:14px;">
+                    Анализ по итогам проведения суммативного оценивания за раздел и суммативного оценивания за четверть, который формируется автоматически из автоматизированной информационной системы (в случае отсутствия информационных систем – бумажно) за ${qNum} четверть по предмету ${escapeHtml(subjectName)}
+                </h2>
+
+                <div style="margin-bottom:14px;line-height:1.65;">
+                    <div><strong>Класс:</strong> ${escapeHtml(className)}</div>
+                    <div><strong>Количество учащихся:</strong> ${students.length}</div>
+                    <div><strong>Педагог:</strong> Хомин Руслан Витальевич</div>
+                    <div><strong>Цель:</strong> Анализ результатов СОР и СОЧ</div>
+                </div>
+
+                <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:12px;">
+                    <thead>
+                        <tr style="background:#f3f4f6;">
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 8px;text-align:left;">Предмет / Этап</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">Писали</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">Макс. балл</th>
+                            <th colspan="3" style="border:1px solid #444;padding:6px 6px;text-align:center;">Процентное содержание баллов суммативного оценивания</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">% качества</th>
+                            <th rowspan="2" style="border:1px solid #444;padding:6px 6px;text-align:center;">% успеваемости</th>
+                        </tr>
+                        <tr style="background:#f9fafb;">
+                            <th style="border:1px solid #444;padding:5px 6px;text-align:center;">Низкий<br>(0-39%)</th>
+                            <th style="border:1px solid #444;padding:5px 6px;text-align:center;">Средний<br>(40-84%)</th>
+                            <th style="border:1px solid #444;padding:5px 6px;text-align:center;">Высокий<br>(85-100%)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                        <tr style="background:#fef3c7;font-weight:700;">
+                            <td colspan="6" style="border:1px solid #444;padding:6px 8px;text-align:right;">Итого за четверть по предмету:</td>
+                            <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${avgQuality}</td>
+                            <td style="border:1px solid #444;padding:6px 8px;text-align:center;">${avgPass}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:12px;">
+                    <thead>
+                        <tr style="background:#f3f4f6;">
+                            <th style="border:1px solid #444;padding:6px 8px;text-align:left;width:14%;">Этап</th>
+                            <th style="border:1px solid #444;padding:6px 8px;text-align:left;width:43%;">Достигнутые цели</th>
+                            <th style="border:1px solid #444;padding:6px 8px;text-align:left;width:43%;">Цели, вызвавшие затруднения</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${goalsRowsHtml}
+                    </tbody>
+                </table>
+
+                <div style="space-y:10px;line-height:1.6;">
+                    <p><strong>1. Анализ результатов СОР и СОЧ показал следующий уровень знаний у обучающихся:</strong><br>
+                    высокий (В): 85-100%, ${highShare}%<br>
+                    средний (С): 40-84%, ${midShare}%<br>
+                    низкий (Н): 0-39%, ${lowShare}%</p>
+
+                    <p><strong>2. Перечень затруднений, которые возникли у обучающихся при выполнении заданий:</strong><br>
+                    Трудности при выполнении заданий аналитического и творческого характера по предмету «${escapeHtml(subjectName)}».<br>
+                    Смешение понятий и правил при выполнении письменных работ.<br>
+                    Недостаточная внимательность и самоконтроль при оформлении ответов.</p>
+
+                    <p><strong>3. Причины, указанных выше затруднений у обучающихся при выполнении заданий:</strong><br>
+                    Недостаточный уровень сформированности теоретических знаний и практических навыков по отдельным темам раздела.<br>
+                    Ограниченный словарный запас и недостаточная развитость речи обучающихся.<br>
+                    Недостаточная сформированность читательской и языковой грамотности.</p>
+
+                    <p><strong>4. Планируемая работа по итогам анализа результатов СОР и СОЧ (при необходимости с указанием ФИО (при его наличии) обучающихся):</strong><br>
+                    Проведение повторения и закрепления теоретических знаний по темам, вызвавшим затруднения.<br>
+                    Организация практических упражнений и тренажёров на закрепление ключевых умений.<br>
+                    Индивидуальная и групповая работа с обучающимися, испытывающими затруднения.</p>
+                </div>
+
+                <div style="margin-top:28px;display:flex;justify-content:space-between;gap:20px;font-size:12px;border-top:1px solid #e5e7eb;padding-top:14px;">
+                    <div>Дата ____________________________</div>
+                    <div>Педагог: Хомин Руслан Витальевич ____________________________</div>
+                </div>
+            `;
+
+            const modal = document.getElementById('sor-report-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeSorReportModal() {
+            const modal = document.getElementById('sor-report-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        async function enrichSorReportWithAi() {
+            if (!currentSorReportState) return;
+            const btn = document.getElementById('sor-report-ai-btn');
+            const lbl = document.getElementById('sor-report-ai-label');
+            if (btn) btn.disabled = true;
+            if (lbl) lbl.textContent = 'Формирую...';
+
+            const { className, subjectName, qNum } = currentSorReportState;
+            const prompt = `Составь содержательные пункты 2, 3 и 4 для официального школьного анализа СОР и СОЧ за ${qNum} четверть по предмету "${subjectName}" в ${className} классе (учитель русского языка и литературы, Казахстан).
+Верни ответ строго в формате:
+ЗАТРУДНЕНИЯ:
+• ...
+ПРИЧИНЫ:
+• ...
+ПЛАН_РАБОТЫ:
+• ...
+Пиши по-русски, конкретно под предмет "${subjectName}", без лишних вступлений.`;
+
+            try {
+                const response = await fetch(CLOUD_API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        token: CLOUD_TOKEN,
+                        action: 'ai',
+                        systemPrompt: 'Ты опытный завуч и методист русского языка и литературы в школе Казахстана. Пиши чёткие, грамотные формулировки для отчёта по итогам СОР и СОЧ.',
+                        contents: [{ role: 'user', parts: [{ text: prompt }] }]
+                    })
+                });
+                const res = await response.json();
+                if (res && res.ok && res.text) {
+                    const txt = res.text;
+                    const zMatch = txt.match(/ЗАТРУДНЕНИЯ:\s*([\s\S]*?)(?=ПРИЧИНЫ:|$)/i);
+                    const pMatch = txt.match(/ПРИЧИНЫ:\s*([\s\S]*?)(?=ПЛАН_РАБОТЫ:|$)/i);
+                    const wMatch = txt.match(/ПЛАН_РАБОТЫ:\s*([\s\S]*?)$/i);
+
+                    const paper = document.getElementById('sor-report-paper');
+                    const ps = paper ? paper.querySelectorAll('p') : [];
+                    if (ps.length >= 4) {
+                        if (zMatch && zMatch[1].trim()) {
+                            ps[1].innerHTML = `<strong>2. Перечень затруднений, которые возникли у обучающихся при выполнении заданий:</strong><br>${escapeHtml(zMatch[1].trim()).replace(/\n/g, '<br>')}`;
+                        }
+                        if (pMatch && pMatch[1].trim()) {
+                            ps[2].innerHTML = `<strong>3. Причины, указанных выше затруднений у обучающихся при выполнении заданий:</strong><br>${escapeHtml(pMatch[1].trim()).replace(/\n/g, '<br>')}`;
+                        }
+                        if (wMatch && wMatch[1].trim()) {
+                            ps[3].innerHTML = `<strong>4. Планируемая работа по итогам анализа результатов СОР и СОЧ (при необходимости с указанием ФИО (при его наличии) обучающихся):</strong><br>${escapeHtml(wMatch[1].trim()).replace(/\n/g, '<br>')}`;
+                        }
+                        showToast('Текст анализа обновлён через ИИ-методиста');
+                    }
+                } else {
+                    showToast('Не удалось получить текст от ИИ');
+                }
+            } catch (_) {
+                showToast('Ошибка связи с ИИ');
+            } finally {
+                if (btn) btn.disabled = false;
+                if (lbl) lbl.textContent = 'Уточнить через ИИ';
+            }
+        }
+
+        function copySorReportText() {
+            const paper = document.getElementById('sor-report-paper');
+            if (!paper) return;
+            copyTextSafe(paper.innerText.trim());
+            showToast('Текст отчёта скопирован в буфер обмена');
+        }
+
+        function downloadSorReportDoc() {
+            const paper = document.getElementById('sor-report-paper');
+            if (!paper || !currentSorReportState) return;
+            const { className, subjectName, qNum } = currentSorReportState;
+            const docHtml = `<!DOCTYPE html>
+<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head><meta charset='utf-8'><title>Анализ СОР и СОЧ</title>
+<style>body{font-family:'Times New Roman',serif;font-size:12pt;color:#000;}table{border-collapse:collapse;width:100%;}td,th{border:1px solid #000;padding:5pt 6pt;}</style>
+</head><body>${paper.innerHTML}</body></html>`;
+            const blob = new Blob([docHtml], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Анализ_СОР_СОЧ_${className}_${qNum}четв.doc`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Файл отчёта (.doc) скачан для Word');
+        }
+
+        // --- Годовые оценки ---
+        function openAnnualSummaryModal() {
+            const body = document.getElementById('annual-grades-body');
+            if (!body) return;
+            const classes = Array.from(new Set(['7Б', '6В', '6Г', '5В', ...Object.keys(state.rosters || {})]));
+
+            body.innerHTML = classes.map(cls => {
+                const students = state.rosters[cls] || [];
+                const subjects = getSubjectsForClass(cls);
+                const subTables = subjects.map(subj => {
+                    const rows = students.map((st, idx) => {
+                        const ann = calcStudentAnnualMark(st.id, cls, subj);
+                        return `
+                            <tr class="border-t border-zinc-800/70 hover:bg-neutral-900/80">
+                                <td class="py-1.5 px-2.5 text-zinc-500 font-bold">${idx + 1}</td>
+                                <td class="py-1.5 px-2.5 font-semibold text-white">${escapeHtml(st.name)}</td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-800">${ann.qMarks[0].markStr}</td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-800">${ann.qMarks[1].markStr}</td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-800">${ann.qMarks[2].markStr}</td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-800">${ann.qMarks[3].markStr}</td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-700 text-zinc-400 tabular-nums">${ann.avgNum || '—'}</td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-800 font-extrabold text-emerald-300">${ann.annualMark}</td>
+                            </tr>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="bg-neutral-950 border border-zinc-800 rounded-xl overflow-hidden">
+                            <div class="px-3.5 py-2 bg-neutral-900 border-b border-zinc-800 text-xs font-bold text-amber-300">${escapeHtml(subj)}</div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-xs">
+                                    <thead>
+                                        <tr class="bg-neutral-950 text-zinc-400 border-b border-zinc-800">
+                                            <th class="py-2 px-2.5 w-8">№</th>
+                                            <th class="py-2 px-2.5">Ученик</th>
+                                            <th class="py-2 px-2 text-center border-l border-zinc-800">I четв.</th>
+                                            <th class="py-2 px-2 text-center border-l border-zinc-800">II четв.</th>
+                                            <th class="py-2 px-2 text-center border-l border-zinc-800">III четв.</th>
+                                            <th class="py-2 px-2 text-center border-l border-zinc-800">IV четв.</th>
+                                            <th class="py-2 px-2 text-center border-l border-zinc-700">Ср. балл</th>
+                                            <th class="py-2 px-2 text-center border-l border-zinc-800 text-emerald-300">Годовая</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${rows}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-neutral-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+                        <div class="text-sm font-extrabold text-white">${escapeHtml(cls)} класс <span class="text-xs font-normal text-zinc-400">(${students.length} уч.)</span></div>
+                        <div class="space-y-3">${subTables}</div>
+                    </div>
+                `;
+            }).join('');
+
+            const modal = document.getElementById('annual-grades-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAnnualGradesModal() {
+            const modal = document.getElementById('annual-grades-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function copyAnnualGradesForExcel() {
+            const classes = Array.from(new Set(['7Б', '6В', '6Г', '5В', ...Object.keys(state.rosters || {})]));
+            const lines = [['Класс', 'Предмет', '№', 'ФИО', 'I четв.', 'II четв.', 'III четв.', 'IV четв.', 'Ср. балл', 'Годовая'].join('\t')];
+            classes.forEach(cls => {
+                const students = state.rosters[cls] || [];
+                getSubjectsForClass(cls).forEach(subj => {
+                    students.forEach((st, idx) => {
+                        const ann = calcStudentAnnualMark(st.id, cls, subj);
+                        lines.push([
+                            cls, subj, idx + 1, st.name,
+                            ann.qMarks[0].markStr, ann.qMarks[1].markStr, ann.qMarks[2].markStr, ann.qMarks[3].markStr,
+                            ann.avgNum || '', ann.annualMark
+                        ].join('\t'));
+                    });
+                });
+            });
+            copyTextSafe(lines.join('\n'));
+            showToast('Годовые оценки скопированы для вставки в Excel');
         }
 
         // ==========================================
