@@ -155,15 +155,25 @@
                 </div>
 
                 <!-- Виджет текущего / следующего урока -->
-                <div id="live-status-banner" class="bg-neutral-950 border border-zinc-800 rounded-xl px-4 py-2.5 flex items-center justify-between gap-4 flex-1 max-w-2xl">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <span id="status-indicator" class="w-2.5 h-2.5 rounded-full bg-zinc-500 shrink-0"></span>
-                        <div class="truncate">
-                            <div id="status-title" class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Статус</div>
-                            <div id="status-desc" class="text-sm font-medium text-zinc-100 truncate">Загрузка расписания...</div>
+                <div id="live-status-banner" class="bg-neutral-950 border border-zinc-800 rounded-xl px-4 py-2.5 flex flex-col gap-1.5 flex-1 max-w-2xl">
+                    <div class="flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span id="status-indicator" class="w-2.5 h-2.5 rounded-full bg-zinc-500 shrink-0"></span>
+                            <div class="truncate">
+                                <div id="status-title" class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Статус</div>
+                                <div id="status-desc" class="text-sm font-medium text-zinc-100 truncate">Загрузка расписания...</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <button type="button" id="lesson-bell-toggle" onclick="toggleLessonBell()" class="p-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-zinc-800 text-zinc-400 hover:text-amber-300 transition" title="Сигнал за 5 минут до звонка">
+                                <i data-lucide="bell-off" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <div id="status-timer" class="text-right shrink-0"></div>
                         </div>
                     </div>
-                    <div id="status-timer" class="text-right shrink-0"></div>
+                    <div id="lesson-progress-wrap" class="hidden w-full h-1 bg-zinc-800 rounded-full overflow-hidden">
+                        <div id="lesson-progress-bar" class="h-full bg-gradient-to-r from-amber-400 to-red-500 transition-all duration-500" style="width: 0%"></div>
+                    </div>
                 </div>
 
                 <!-- Действия (Десктоп) -->
@@ -718,9 +728,16 @@
                     </div>
                 </div>
 
+                <input type="hidden" id="lesson-date-iso">
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">Личная заметка / ДЗ / Комментарий к уроку</label>
-                    <textarea id="lesson-note" rows="6" placeholder="Подробная заметка к теме урока, кабинет, домашнее задание, план опроса..." class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none resize-y min-h-[120px]"></textarea>
+                    <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                        <label class="block text-xs font-semibold text-zinc-400 uppercase">Личная заметка / Комментарий к уроку</label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-amber-300 font-semibold">
+                            <input type="checkbox" id="lesson-note-repeat" class="rounded accent-amber-400 w-3.5 h-3.5">
+                            <span>Повторять каждую неделю</span>
+                        </label>
+                    </div>
+                    <textarea id="lesson-note" rows="5" placeholder="Заметка привязывается к выбранной дате (если не стоит галочка повтора)..." class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none resize-y min-h-[110px]"></textarea>
                 </div>
 
                 <div class="flex items-center justify-between pt-2">
@@ -951,7 +968,11 @@
                     <button type="button" onclick="clearCurrentLessonMaterials()" class="px-3 py-2 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-950/50 transition">
                         Очистить материалы
                     </button>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap justify-end">
+                        <button type="button" id="mat-copy-parallel-btn" onclick="copyMaterialsToParallel()" class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-400/35 transition inline-flex items-center gap-1.5">
+                            <i data-lucide="copy-plus" class="w-3.5 h-3.5"></i>
+                            <span id="mat-copy-parallel-label">В параллель</span>
+                        </button>
                         <button type="button" onclick="closeMaterialsModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-zinc-400 hover:bg-neutral-800 transition">Отмена</button>
                         <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-amber-400 hover:bg-amber-300 text-neutral-950 shadow-sm transition">Сохранить материалы</button>
                     </div>
@@ -990,8 +1011,18 @@
                     <div id="journal-class-switcher" class="flex items-center gap-1 bg-neutral-950 p-1 rounded-xl border border-zinc-800"></div>
                     <button onclick="toggleRosterEditor()" id="toggle-roster-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 text-zinc-200 border border-zinc-700 transition">
                         <i data-lucide="user-plus" class="w-3.5 h-3.5 text-amber-400"></i>
-                        <span>Список учеников</span>
+                        <span>Список</span>
                     </button>
+                    <button type="button" onclick="pickRandomStudent()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 transition" title="Выбрать случайного присутствующего ученика (приоритет — без оценки)">
+                        <span>🎲 Случайный</span>
+                    </button>
+                    <div class="inline-flex items-center gap-1 bg-neutral-950 px-2 py-1 rounded-xl border border-zinc-800 text-xs">
+                        <span id="journal-timer-display" class="font-bold text-amber-300 tabular-nums px-1">00:00</span>
+                        <button type="button" onclick="startJournalTimer(3)" class="px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-amber-400 hover:text-neutral-950 text-zinc-300 font-semibold transition">3м</button>
+                        <button type="button" onclick="startJournalTimer(5)" class="px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-amber-400 hover:text-neutral-950 text-zinc-300 font-semibold transition">5м</button>
+                        <button type="button" onclick="startJournalTimer(10)" class="px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-amber-400 hover:text-neutral-950 text-zinc-300 font-semibold transition">10м</button>
+                        <button type="button" onclick="stopJournalTimer()" class="px-1.5 py-0.5 rounded bg-red-950/60 hover:bg-red-600 text-red-300 hover:text-white font-semibold transition" title="Стоп">✕</button>
+                    </div>
                 </div>
 
                 <!-- Сводка по текущему уроку -->
@@ -1052,9 +1083,13 @@
                     <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 8–10 (высокий)</span>
                 </div>
                 <div class="flex items-center gap-2 self-end sm:self-auto">
+                    <button type="button" onclick="copyJournalForExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 font-semibold transition inline-flex items-center gap-1.5" title="Скопировать таблицу оценок для вставки в Excel">
+                        <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                        <span>Для Excel</span>
+                    </button>
                     <button onclick="exportLessonJournal()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-zinc-200 border border-zinc-700 font-semibold transition inline-flex items-center gap-1.5">
                         <i data-lucide="download" class="w-3.5 h-3.5 text-amber-400"></i>
-                        <span>Скачать итоги урока</span>
+                        <span>Ведомость (.txt)</span>
                     </button>
                     <button onclick="closeJournalModal()" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold transition">
                         Готово
@@ -1687,6 +1722,8 @@
             journalRecords: {},
             sorSochConfigs: {},
             lessonMaterials: {},
+            lessonNotesByDate: {},
+            bellEnabled: false,
             driveFiles: [],
             aiReflections: [],
             aiSources: [],
@@ -1730,6 +1767,8 @@
                     state.journalRecords = parsed.journalRecords || {};
                     state.sorSochConfigs = parsed.sorSochConfigs || {};
                     state.lessonMaterials = parsed.lessonMaterials || {};
+                    state.lessonNotesByDate = parsed.lessonNotesByDate || {};
+                    state.bellEnabled = Boolean(parsed.bellEnabled);
                     state.driveFiles = Array.isArray(parsed.driveFiles) && parsed.driveFiles.length > 0
                         ? parsed.driveFiles
                         : JSON.parse(JSON.stringify(DEFAULT_DRIVE_FILES));
@@ -1742,6 +1781,8 @@
                     state.journalRecords = {};
                     state.sorSochConfigs = {};
                     state.lessonMaterials = {};
+                    state.lessonNotesByDate = {};
+                    state.bellEnabled = false;
                     state.driveFiles = JSON.parse(JSON.stringify(DEFAULT_DRIVE_FILES));
                     state.aiReflections = [];
                     state.aiSources = [];
@@ -1773,12 +1814,15 @@
                     journalRecords: state.journalRecords,
                     sorSochConfigs: state.sorSochConfigs,
                     lessonMaterials: state.lessonMaterials,
+                    lessonNotesByDate: state.lessonNotesByDate,
+                    bellEnabled: state.bellEnabled,
                     driveFiles: state.driveFiles,
                     aiReflections: state.aiReflections,
                     aiSources: state.aiSources,
                     showGaps: state.showGaps
                 }));
                 updateSidebarCounters();
+                if (typeof markCloudDirty === 'function') markCloudDirty(true);
             } catch (e) {
                 // Игнорируем переполнение хранилища
             }
@@ -2192,10 +2236,13 @@
                                     </button>
 
                                     <div class="flex items-center gap-1">
+                                        <button onclick="openAiCoachForLesson('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg bg-neutral-950 text-zinc-400 hover:text-red-400 border border-zinc-800 transition" title="Обсудить урок с ИИ-методистом">
+                                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                        </button>
                                         <button onclick="toggleComplete('${lesson.id}')" class="p-1.5 rounded-lg border transition ${lesson.completed ? 'bg-amber-400 text-neutral-950 border-amber-400' : 'bg-neutral-950 text-zinc-400 border-zinc-800 hover:text-amber-400'}" title="${lesson.completed ? 'Урок проведён' : 'Отметить как проведённый'}">
                                             <i data-lucide="check" class="w-3.5 h-3.5"></i>
                                         </button>
-                                        <button onclick="openLessonModal('${lesson.id}')" class="p-1.5 rounded-lg bg-neutral-950 text-zinc-400 hover:text-amber-400 border border-zinc-800 transition" title="Заметка и настройки урока">
+                                        <button onclick="openLessonModal('${lesson.id}', '${dateISO}')" class="p-1.5 rounded-lg bg-neutral-950 text-zinc-400 hover:text-amber-400 border border-zinc-800 transition" title="Заметка и настройки урока">
                                             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                         </button>
                                     </div>
@@ -2272,12 +2319,16 @@
                                     `}
                                 </div>
 
-                                ${lesson.note ? `
-                                    <div onclick="openLessonModal('${lesson.id}')" title="Нажмите, чтобы открыть редактор заметки" class="cursor-pointer mt-2 bg-red-950/60 hover:bg-red-950/80 border border-red-500/40 rounded-xl px-3 py-2 text-xs text-red-100 flex items-start gap-2 transition">
-                                        <i data-lucide="sticky-note" class="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5"></i>
-                                        <span class="whitespace-pre-line leading-relaxed break-words">${escapeHtml(lesson.note)}</span>
-                                    </div>
-                                ` : ''}
+                                ${(() => {
+                                    const dNote = getLessonNoteForDate(lesson, dateISO);
+                                    if (!dNote) return '';
+                                    return `
+                                        <div onclick="openLessonModal('${lesson.id}', '${dateISO}')" title="Нажмите, чтобы открыть редактор заметки" class="cursor-pointer mt-2 bg-red-950/60 hover:bg-red-950/80 border border-red-500/40 rounded-xl px-3 py-2 text-xs text-red-100 flex items-start gap-2 transition">
+                                            <i data-lucide="sticky-note" class="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5"></i>
+                                            <span class="whitespace-pre-line leading-relaxed break-words">${escapeHtml(dNote)}</span>
+                                        </div>
+                                    `;
+                                })()}
                             </div>
                         `;
                     });
@@ -2437,6 +2488,8 @@
             const statusDesc = document.getElementById('status-desc');
             const statusTimer = document.getElementById('status-timer');
             const statusIndicator = document.getElementById('status-indicator');
+            const pWrapReset = document.getElementById('lesson-progress-wrap');
+            if (pWrapReset) pWrapReset.classList.add('hidden');
             if (!statusTitle || !statusDesc || !statusTimer || !statusIndicator) return;
 
             const jsDay = now.getDay();
@@ -2473,6 +2526,22 @@
                     statusTitle.textContent = `Сейчас идёт • ${lesson.className}`;
                     statusDesc.textContent = `${ktpInfo.subjectName} (${lesson.start}–${lesson.end})`;
                     statusTimer.innerHTML = `<span class="text-xs text-zinc-400 block">До звонка</span><span class="text-sm sm:text-base font-bold text-red-400 tabular-nums">${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}</span>`;
+                    const totalSecs = Math.max(1, endSecs - startSecs);
+                    const pct = Math.min(100, Math.max(0, Math.round(((currentTotalSecs - startSecs) / totalSecs) * 100)));
+                    const pWrap = document.getElementById('lesson-progress-wrap');
+                    const pBar = document.getElementById('lesson-progress-bar');
+                    if (pWrap && pBar) {
+                        pWrap.classList.remove('hidden');
+                        pBar.style.width = `${pct}%`;
+                    }
+                    if (state.bellEnabled && leftSecs <= 300 && leftSecs > 290) {
+                        const bellKey = `${toInputDateValue(now)}_${lesson.id}`;
+                        if (window._lastBellKey !== bellKey) {
+                            window._lastBellKey = bellKey;
+                            playSoftChime();
+                            showToast(`🔔 До звонка осталось 5 минут (${lesson.className})`);
+                        }
+                    }
                     return;
                 }
             }
@@ -2602,7 +2671,7 @@
         // ==========================================
         // 9. МОДАЛЬНОЕ ОКНО: РЕДАКТИРОВАНИЕ / ДОБАВЛЕНИЕ УРОКА
         // ==========================================
-        function openLessonModal(lessonId = null) {
+        function openLessonModal(lessonId = null, dateISO = null) {
             const modal = document.getElementById('lesson-modal');
             const titleEl = document.getElementById('modal-title');
             const deleteBtn = document.getElementById('delete-lesson-btn');
@@ -2620,7 +2689,12 @@
                 document.getElementById('lesson-subject').value = lesson.subject || '';
                 document.getElementById('lesson-start').value = lesson.start;
                 document.getElementById('lesson-end').value = lesson.end;
-                document.getElementById('lesson-note').value = lesson.note || '';
+                const resolvedDateISO = dateISO || toInputDateValue(getDateForDayOfWeek(state.selectedMonday, lesson.day));
+                document.getElementById('lesson-date-iso').value = resolvedDateISO;
+                const dateKey = getMaterialsKey(resolvedDateISO, lesson.id);
+                const hasDateNote = Boolean(state.lessonNotesByDate[dateKey]);
+                document.getElementById('lesson-note').value = hasDateNote ? state.lessonNotesByDate[dateKey] : (lesson.note || '');
+                document.getElementById('lesson-note-repeat').checked = !hasDateNote && Boolean(lesson.note);
                 document.getElementById('lesson-completed').checked = !!lesson.completed;
                 deleteBtn.classList.remove('hidden');
                 deleteBtn.classList.add('inline-flex');
@@ -2645,6 +2719,8 @@
                 document.getElementById('lesson-subject').value = '';
                 document.getElementById('lesson-start').value = '08:00';
                 document.getElementById('lesson-end').value = '08:40';
+                document.getElementById('lesson-date-iso').value = '';
+                document.getElementById('lesson-note-repeat').checked = false;
                 document.getElementById('lesson-note').value = '';
                 document.getElementById('lesson-completed').checked = false;
                 deleteBtn.classList.add('hidden');
@@ -2694,12 +2770,24 @@
                 end = minutesToTime(timeToMinutes(start) + 40);
             }
             const note = document.getElementById('lesson-note').value.trim();
+            const repeatNote = document.getElementById('lesson-note-repeat')?.checked;
+            const dateISOForNote = document.getElementById('lesson-date-iso')?.value || toInputDateValue(getDateForDayOfWeek(state.selectedMonday, day));
             const completed = document.getElementById('lesson-completed').checked;
 
             if (id) {
                 const idx = state.lessons.findIndex(l => l.id === id);
                 if (idx !== -1) {
-                    state.lessons[idx] = { ...state.lessons[idx], day, className, shift, number, subject, start, end, note, completed };
+                    const noteKey = getMaterialsKey(dateISOForNote, id);
+                    let recurringNote = state.lessons[idx].note || '';
+                    if (repeatNote) {
+                        recurringNote = note;
+                        delete state.lessonNotesByDate[noteKey];
+                    } else {
+                        if (note) state.lessonNotesByDate[noteKey] = note;
+                        else delete state.lessonNotesByDate[noteKey];
+                        if (!note) recurringNote = '';
+                    }
+                    state.lessons[idx] = { ...state.lessons[idx], day, className, shift, number, subject, start, end, note: recurringNote, completed };
                 }
                 showToast('Урок обновлён');
             } else {
@@ -2967,6 +3055,18 @@
                 addPresentationLinkRow('', '');
             }
 
+            const parallelBtn = document.getElementById('mat-copy-parallel-btn');
+            const parallelLabel = document.getElementById('mat-copy-parallel-label');
+            const parallelTarget = findParallelLesson(lesson);
+            if (parallelBtn && parallelLabel) {
+                if (parallelTarget) {
+                    parallelBtn.classList.remove('hidden');
+                    parallelLabel.textContent = `Скопировать в ${parallelTarget.className}`;
+                } else {
+                    parallelBtn.classList.add('hidden');
+                }
+            }
+
             const modal = document.getElementById('materials-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -3154,9 +3254,14 @@
             }
             saveState();
 
+            const pctVal = Math.round((num / cfg.maxScore) * 100);
             const pctEl = inputEl?.parentElement?.querySelector('.sor-pct-badge');
-            if (pctEl) {
-                pctEl.textContent = `${Math.round((num / cfg.maxScore) * 100)}%`;
+            if (pctEl) pctEl.textContent = `${pctVal}%`;
+            const lvlEl = inputEl?.parentElement?.querySelector('.sor-level-badge');
+            if (lvlEl) {
+                const lvl = getAchievementLevel(pctVal);
+                lvlEl.textContent = lvl.label;
+                lvlEl.className = `sor-level-badge text-[10px] font-bold px-1.5 py-0.5 rounded ${lvl.cls}`;
             }
             updateJournalHeaderSummary();
         }
@@ -3221,10 +3326,12 @@
             const students = state.rosters[ctx.className] || [];
             const summaryEl = document.getElementById('journal-lesson-summary');
             if (summaryEl) {
+                const metrics = getJournalQualityMetrics(ctx.dateISO, ctx.lessonId, ctx.ktpTopic);
                 summaryEl.innerHTML = `
-                    <span class="px-2.5 py-1 rounded-lg bg-neutral-950 border border-zinc-800 text-zinc-300 font-semibold">Учеников: ${students.length}</span>
-                    <span class="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-300 font-bold">Оценок: ${summary.gradedCount}${summary.avgGrade ? ` (ср. ${summary.avgGrade}${summary.maxScoreLabel})` : ''}</span>
-                    <span class="px-2.5 py-1 rounded-lg bg-red-600/20 border border-red-500/35 text-red-300 font-bold">Отсутствуют (Н): ${summary.absentCount}</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-neutral-950 border border-zinc-800 text-zinc-300 font-semibold">Уч.: ${students.length}</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-300 font-bold">Оц.: ${summary.gradedCount}${summary.avgGrade ? ` (ср. ${summary.avgGrade}${summary.maxScoreLabel})` : ''}</span>
+                    ${metrics ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold" title="Качество знаний / Успеваемость">Кач.: ${metrics.quality}% • Усп.: ${metrics.pass}%</span>` : ''}
+                    <span class="px-2.5 py-1 rounded-lg bg-red-600/20 border border-red-500/35 text-red-300 font-bold">Н: ${summary.absentCount}</span>
                 `;
             }
         }
@@ -3447,9 +3554,10 @@
                     const pctText = hasGrade && sorCfg.maxScore > 0 ? `${Math.round((rec.grade / sorCfg.maxScore) * 100)}%` : '—';
                     gradeControlHtml = `
                         <div class="inline-flex items-center gap-2 bg-neutral-950 border border-amber-500/40 rounded-xl px-2.5 py-1">
-                            <input type="number" class="sor-grade-input w-16 px-2 py-1 rounded-lg border border-zinc-700 bg-neutral-900 text-amber-300 font-bold text-xs text-center outline-none focus:ring-1 focus:ring-amber-400" min="0" max="${sorCfg.maxScore}" step="0.5" placeholder="Балл" value="${hasGrade ? rec.grade : ''}" oninput="setStudentCustomGrade('${st.id}', this.value, this)">
+                            <input type="number" class="sor-grade-input w-16 px-2 py-1 rounded-lg border border-zinc-700 bg-neutral-900 text-amber-300 font-bold text-xs text-center outline-none focus:ring-1 focus:ring-amber-400" min="0" max="${sorCfg.maxScore}" step="0.5" placeholder="Балл" value="${hasGrade ? rec.grade : ''}" oninput="setStudentCustomGrade('${st.id}', this.value, this)" onkeydown="handleSorGradeKeydown(event, this)">
                             <span class="sor-max-label text-xs text-zinc-400 font-semibold">/ ${sorCfg.maxScore}</span>
-                            <span class="sor-pct-badge text-xs font-bold text-emerald-400 min-w-[38px] text-right">${pctText}</span>
+                            <span class="sor-pct-badge text-xs font-bold text-emerald-400 min-w-[36px] text-right">${pctText}</span>
+                            <span class="sor-level-badge text-[10px] font-bold px-1.5 py-0.5 rounded ${hasGrade ? getAchievementLevel(Math.round((rec.grade / sorCfg.maxScore) * 100)).cls : 'text-zinc-600'}">${hasGrade ? getAchievementLevel(Math.round((rec.grade / sorCfg.maxScore) * 100)).label : ''}</span>
                         </div>
                     `;
                 } else {
@@ -3465,7 +3573,7 @@
                 }
 
                 return `
-                    <div class="bg-neutral-900 border ${rec.status === 'absent' ? 'border-red-500/40 bg-red-950/20' : 'border-zinc-800'} rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div data-student-row="${st.id}" class="bg-neutral-900 border ${rec.status === 'absent' ? 'border-red-500/40 bg-red-950/20' : 'border-zinc-800'} rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-all">
                         <div class="flex items-center justify-between lg:w-64 shrink-0 gap-2">
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2">
@@ -4529,6 +4637,259 @@
             renderAiCoachChat();
         }
 
+
+        // ==========================================
+        // 18.5. ДОПОЛНИТЕЛЬНЫЕ УЛУЧШЕНИЯ (ЗАМЕТКИ ПО ДАТАМ, ПАРАЛЛЕЛЬ, ЗВОНОК, ЖУРНАЛ, ИИ)
+        // ==========================================
+        function getLessonNoteForDate(lesson, dateISO) {
+            const key = getMaterialsKey(dateISO, lesson.id);
+            if (state.lessonNotesByDate && state.lessonNotesByDate[key]) {
+                return state.lessonNotesByDate[key];
+            }
+            return lesson.note || '';
+        }
+
+        function findParallelLesson(lesson) {
+            if (!lesson || !lesson.className) return null;
+            const gradeMatch = lesson.className.match(/^(\d+)/);
+            if (!gradeMatch) return null;
+            const gradeNum = gradeMatch[1];
+            return state.lessons.find(l =>
+                l.id !== lesson.id &&
+                Number(l.day) === Number(lesson.day) &&
+                l.className.startsWith(gradeNum) &&
+                l.className !== lesson.className
+            ) || null;
+        }
+
+        function copyMaterialsToParallel() {
+            const ctx = state.activeMaterialsContext;
+            if (!ctx) return;
+            const curLesson = state.lessons.find(l => l.id === ctx.lessonId);
+            const target = findParallelLesson(curLesson);
+            if (!target) {
+                showToast('Параллельный класс в этот день не найден');
+                return;
+            }
+            const homework = document.getElementById('mat-homework').value.trim();
+            const handouts = document.getElementById('mat-handouts').value.trim();
+            const extra = document.getElementById('mat-extra').value.trim();
+            const presentations = [];
+            document.querySelectorAll('#mat-presentations-list .pres-link-row').forEach(row => {
+                const title = row.querySelector('.pres-title-input')?.value.trim() || '';
+                const url = row.querySelector('.pres-url-input')?.value.trim() || '';
+                if (title || url) presentations.push({ title, url });
+            });
+            const targetKey = getMaterialsKey(ctx.dateISO, target.id);
+            state.lessonMaterials[targetKey] = { homework, presentations, handouts, extra };
+            saveState();
+            renderAll();
+            showToast(`Материалы и Д/З скопированы в ${target.className}`);
+        }
+
+        function playSoftChime() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                [523.25, 659.25].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.18);
+                    gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + idx * 0.18 + 0.04);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.18 + 0.45);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + idx * 0.18);
+                    osc.stop(ctx.currentTime + idx * 0.18 + 0.5);
+                });
+            } catch (_) {}
+        }
+
+        function updateBellIcon() {
+            const btn = document.getElementById('lesson-bell-toggle');
+            if (!btn) return;
+            if (state.bellEnabled) {
+                btn.className = 'p-1.5 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-300 transition';
+                btn.innerHTML = '<i data-lucide="bell" class="w-3.5 h-3.5"></i>';
+                btn.title = 'Сигнал за 5 мин до звонка: ВКЛ';
+            } else {
+                btn.className = 'p-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-zinc-800 text-zinc-400 hover:text-amber-300 transition';
+                btn.innerHTML = '<i data-lucide="bell-off" class="w-3.5 h-3.5"></i>';
+                btn.title = 'Сигнал за 5 мин до звонка: ВЫКЛ';
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function toggleLessonBell() {
+            state.bellEnabled = !state.bellEnabled;
+            saveState();
+            updateBellIcon();
+            if (state.bellEnabled) {
+                playSoftChime();
+                showToast('Сигнал за 5 минут до звонка включён');
+            } else {
+                showToast('Сигнал выключен');
+            }
+        }
+
+        function getAchievementLevel(pct) {
+            if (pct >= 85) return { label: 'Выс.', cls: 'bg-emerald-500/20 text-emerald-300' };
+            if (pct >= 50) return { label: 'Сред.', cls: 'bg-amber-400/20 text-amber-300' };
+            return { label: 'Низк.', cls: 'bg-red-600/25 text-red-300' };
+        }
+
+        function getJournalQualityMetrics(dateISO, lessonId, ktpTopic) {
+            const key = getJournalKey(dateISO, lessonId);
+            const recMap = state.journalRecords[key];
+            if (!recMap) return null;
+            const cfg = getLessonSorConfig(key, ktpTopic);
+            let total = 0, qualityCnt = 0, passCnt = 0;
+            Object.values(recMap).forEach(r => {
+                if (typeof r.grade !== 'number') return;
+                total++;
+                if (cfg.enabled) {
+                    const pct = (r.grade / (cfg.maxScore || 20)) * 100;
+                    if (pct >= 65) qualityCnt++;
+                    if (pct >= 40) passCnt++;
+                } else {
+                    if (r.grade >= 8) qualityCnt++;
+                    if (r.grade >= 5) passCnt++;
+                }
+            });
+            if (!total) return null;
+            return {
+                quality: Math.round((qualityCnt / total) * 100),
+                pass: Math.round((passCnt / total) * 100)
+            };
+        }
+
+        function handleSorGradeKeydown(e, inputEl) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const all = Array.from(document.querySelectorAll('#journal-students-container .sor-grade-input'));
+                const idx = all.indexOf(inputEl);
+                if (idx !== -1 && idx + 1 < all.length) {
+                    all[idx + 1].focus();
+                    all[idx + 1].select();
+                }
+            }
+        }
+
+        function pickRandomStudent() {
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            const students = state.rosters[ctx.className] || [];
+            const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+            const recMap = state.journalRecords[key] || {};
+            const present = students.filter(s => (recMap[s.id]?.status || 'present') !== 'absent');
+            if (!present.length) {
+                showToast('Нет присутствующих учеников');
+                return;
+            }
+            const ungraded = present.filter(s => typeof recMap[s.id]?.grade !== 'number');
+            const pool = ungraded.length ? ungraded : present;
+            const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+            document.querySelectorAll('[data-student-row]').forEach(el => {
+                el.classList.remove('ring-2', 'ring-amber-400', 'bg-amber-950/40');
+            });
+            const row = document.querySelector(`[data-student-row="${chosen.id}"]`);
+            if (row) {
+                row.classList.add('ring-2', 'ring-amber-400', 'bg-amber-950/40');
+                row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            showToast(`🎲 Выбран ученик: ${chosen.name}`);
+        }
+
+        let journalTimerInterval = null;
+        let journalTimerSecs = 0;
+
+        function startJournalTimer(mins) {
+            stopJournalTimer(true);
+            journalTimerSecs = mins * 60;
+            updateJournalTimerDisplay();
+            journalTimerInterval = setInterval(() => {
+                journalTimerSecs--;
+                updateJournalTimerDisplay();
+                if (journalTimerSecs <= 0) {
+                    stopJournalTimer(true);
+                    playSoftChime();
+                    showToast(`⏱ Время (${mins} мин) вышло!`);
+                }
+            }, 1000);
+        }
+
+        function stopJournalTimer(silent = false) {
+            if (journalTimerInterval) {
+                clearInterval(journalTimerInterval);
+                journalTimerInterval = null;
+            }
+            journalTimerSecs = 0;
+            updateJournalTimerDisplay();
+            if (!silent) showToast('Таймер остановлен');
+        }
+
+        function updateJournalTimerDisplay() {
+            const el = document.getElementById('journal-timer-display');
+            if (!el) return;
+            const mm = Math.floor(Math.max(0, journalTimerSecs) / 60);
+            const ss = Math.max(0, journalTimerSecs) % 60;
+            el.textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+        }
+
+        function copyJournalForExcel() {
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            const students = state.rosters[ctx.className] || [];
+            const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+            const recMap = state.journalRecords[key] || {};
+            const cfg = getLessonSorConfig(key, ctx.ktpTopic);
+
+            const rows = [
+                cfg.enabled
+                    ? ['№', 'ФИО', 'Посещаемость', `Балл (из ${cfg.maxScore})`, '%', 'Уровень', 'Комментарий'].join('\t')
+                    : ['№', 'ФИО', 'Посещаемость', 'Балл ФО', 'Комментарий'].join('\t')
+            ];
+
+            students.forEach((st, idx) => {
+                const r = recMap[st.id] || { status: 'present', grade: null, comment: '' };
+                const stText = r.status === 'absent' ? 'Н' : (r.status === 'late' ? 'Оп.' : '+');
+                const gradeStr = typeof r.grade === 'number' ? String(r.grade) : '';
+                if (cfg.enabled) {
+                    const pct = typeof r.grade === 'number' ? Math.round((r.grade / cfg.maxScore) * 100) : '';
+                    const lvl = typeof r.grade === 'number' ? getAchievementLevel(pct).label : '';
+                    rows.push([idx + 1, st.name, stText, gradeStr, pct === '' ? '' : `${pct}%`, lvl, r.comment || ''].join('\t'));
+                } else {
+                    rows.push([idx + 1, st.name, stText, gradeStr, r.comment || ''].join('\t'));
+                }
+            });
+
+            copyTextSafe(rows.join('\n'));
+            showToast('Таблица оценок скопирована — можно вставлять в Excel (Ctrl+V)');
+        }
+
+        function openAiCoachForLesson(lessonId, dateISO) {
+            switchMainSection('ai_coach');
+            const sel = document.getElementById('ai-lesson-selector');
+            if (sel) {
+                for (let i = 0; i < sel.options.length; i++) {
+                    try {
+                        const parsed = JSON.parse(sel.options[i].value);
+                        if (parsed.lessonId === lessonId && parsed.dateISO === dateISO) {
+                            sel.selectedIndex = i;
+                            break;
+                        }
+                    } catch (_) {}
+                }
+            }
+            const input = document.getElementById('ai-coach-input');
+            if (input) input.focus();
+            showToast('Урок выбран в ИИ-методисте');
+        }
+
         // ==========================================
         // 19. ИНИЦИАЛИЗАЦИЯ ПОРТАЛА ПРИ ЗАГРУЗКЕ
         // ==========================================
@@ -4539,6 +4900,7 @@
             if (gapsToggle) gapsToggle.checked = state.showGaps;
 
             initPwaManifestAndIcon();
+            updateBellIcon();
             updateSidebarCounters();
             renderAll();
             renderDriveRepository();
@@ -4678,16 +5040,20 @@
     <button class="btn-files" onclick="openDriveModal()">📁 Файлы Диска</button>
     <div id="cloud-status">Готово</div>
   </div>
-  <button id="cloud-toggle" onclick="document.getElementById('cloud-panel').classList.toggle('open')">☁️ Облако</button>
+  <button id="cloud-toggle" onclick="document.getElementById('cloud-panel').classList.toggle('open')" style="position:relative;">☁️ Облако<span id="cloud-dirty-dot" title="Есть несохранённые в облако изменения" style="display:none;position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:999px;background:#fbbf24;border:2px solid #0f172a;"></span></button>
 </div>
 
 <div id="drive-modal" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="drive-box">
-    <div class="drive-head">
+    <div class="drive-head" style="flex-wrap:wrap;">
       <strong>Google Диск • «Школа»</strong>
       <input id="drive-filter" class="drive-search" placeholder="Поиск файла..." oninput="renderDriveList()">
       <button onclick="loadDriveFiles(true)" style="background:#e2e8f0;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;">Обновить</button>
       <button onclick="document.getElementById('drive-modal').classList.remove('open')" style="background:#fee2e2;color:#991b1b;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;">✕</button>
+      <div style="width:100%;display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;color:#475569;">
+        <span>Прикреплять к уроку:</span>
+        <select id="drive-attach-lesson" style="flex:1;padding:5px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;background:#f8fafc;color:#0f172a;"></select>
+      </div>
     </div>
     <div id="drive-list" class="drive-body">Загрузка списка файлов...</div>
   </div>
@@ -4728,6 +5094,7 @@
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Ошибка сохранения');
       setCloudStatus('Сохранено в ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }));
+      markCloudDirty(false);
     } catch (e) {
       setCloudStatus('Ошибка: ' + (e.name === 'AbortError' ? 'Таймаут ответа' : e.message));
     }
@@ -4753,7 +5120,46 @@
     }
   }
 
+  function markCloudDirty(isDirty) {
+    const dot = document.getElementById('cloud-dirty-dot');
+    if (dot) dot.style.display = isDirty ? 'block' : 'none';
+  }
+
+  function populateDriveAttachSelect() {
+    const sel = document.getElementById('drive-attach-lesson');
+    if (!sel || typeof state === 'undefined' || !state.selectedMonday) return;
+    const opts = [];
+    DAYS_CONFIG.forEach(day => {
+      const dDate = getDateForDayOfWeek(state.selectedMonday, day.id);
+      const dateISO = toInputDateValue(dDate);
+      state.lessons
+        .filter(l => Number(l.day) === day.id)
+        .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start))
+        .forEach(l => {
+          opts.push(`<option value="${dateISO}__${l.id}">${day.short} (${formatDateShort(dDate)}) • ${l.className} • ${l.start}</option>`);
+        });
+    });
+    sel.innerHTML = opts.join('');
+  }
+
+  function attachSchoolDriveFileToLesson(fileName, fileUrl) {
+    const sel = document.getElementById('drive-attach-lesson');
+    if (!sel || !sel.value) {
+      showToast('Выберите урок в списке сверху');
+      return;
+    }
+    const [dateISO, lessonId] = sel.value.split('__');
+    const matKey = getMaterialsKey(dateISO, lessonId);
+    const curMat = getLessonMaterials(dateISO, lessonId);
+    curMat.presentations.push({ title: fileName, url: fileUrl });
+    state.lessonMaterials[matKey] = curMat;
+    saveState();
+    renderAll();
+    showToast(`Файл «${fileName}» прикреплён к уроку`);
+  }
+
   async function openDriveModal() {
+    populateDriveAttachSelect();
     document.getElementById('drive-modal').classList.add('open');
     if (cachedDriveFolders.length === 0) await loadDriveFiles(false);
   }
@@ -4787,13 +5193,38 @@
       wrap.innerHTML = `<h4>${group.folder} (${matched.length})</h4>`;
 
       matched.forEach(file => {
+        const row = document.createElement('div');
+        row.className = 'drive-item';
+        row.style.gap = '8px';
+
         const a = document.createElement('a');
-        a.className = 'drive-item';
         a.href = file.url;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.innerHTML = `<span>${file.name}</span><span style="color:#3b82f6;font-size:12px;">Открыть ↗</span>`;
-        wrap.appendChild(a);
+        a.style.cssText = 'flex:1;text-decoration:none;color:#0f172a;font-weight:500;';
+        a.textContent = file.name;
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+
+        const attachBtn = document.createElement('button');
+        attachBtn.type = 'button';
+        attachBtn.textContent = '+ К уроку';
+        attachBtn.style.cssText = 'background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;';
+        attachBtn.onclick = () => attachSchoolDriveFileToLesson(file.name, file.url);
+
+        const openLink = document.createElement('a');
+        openLink.href = file.url;
+        openLink.target = '_blank';
+        openLink.rel = 'noopener noreferrer';
+        openLink.textContent = 'Открыть ↗';
+        openLink.style.cssText = 'color:#3b82f6;font-size:12px;text-decoration:none;font-weight:600;';
+
+        actions.appendChild(attachBtn);
+        actions.appendChild(openLink);
+        row.appendChild(a);
+        row.appendChild(actions);
+        wrap.appendChild(row);
       });
 
       box.appendChild(wrap);
