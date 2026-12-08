@@ -355,6 +355,10 @@
                             <i data-lucide="hard-drive-upload" class="w-4 h-4 text-sky-400"></i>
                             <span>Восстановить из .json</span>
                         </button>
+                        <button onclick="openSnapshotsModal(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-amber-300 hover:bg-neutral-800 flex items-center gap-2.5">
+                            <i data-lucide="history" class="w-4 h-4 text-amber-400"></i>
+                            <span>История версий / Откат</span>
+                        </button>
                         <input type="file" id="backup-json-input" accept=".json,application/json" class="hidden" onchange="importFullBackupJsonFile(this.files[0])">
                         <div class="border-t border-zinc-800 my-1"></div>
                         <button onclick="openResetModal(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/50 flex items-center gap-2.5">
@@ -368,6 +372,9 @@
 
         <!-- Краткая статистика недели -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3" id="stats-bar"></div>
+
+        <!-- Чек-лист подготовки на завтра -->
+        <div id="tomorrow-prep-bar" class="mt-3"></div>
     </section>
 
     <!-- Основная область отображения расписания -->
@@ -1109,6 +1116,23 @@
             </div>
 
             <form id="materials-form" onsubmit="saveMaterialsForm(event)" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+                <!-- Быстрая подготовка: шаблоны и ИИ-черновик -->
+                <div class="bg-gradient-to-r from-neutral-950 via-amber-950/30 to-red-950/30 border border-amber-400/30 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2 flex-1 min-w-0">
+                        <span class="text-[11px] font-bold uppercase text-amber-300 shrink-0">Шаблон:</span>
+                        <select id="mat-template-select" onchange="applyLessonTemplate(this.value); this.value='';" class="flex-1 min-w-0 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-200 px-2.5 py-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-400">
+                            <option value="">— Выбрать каркас урока —</option>
+                            <option value="new_topic">📘 Урок нового материала</option>
+                            <option value="practice">✍️ Закрепление / Практикум (2 варианта)</option>
+                            <option value="sor_prep">🎯 Подготовка к СОР / СОЧ</option>
+                            <option value="lit_analysis">📖 Анализ произведения (Литература)</option>
+                        </select>
+                    </div>
+                    <button type="button" id="mat-ai-draft-btn" onclick="generateLessonDraftWithAi()" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold shadow-xs transition inline-flex items-center justify-center gap-1.5" title="ИИ заполнит цели КСП, раздатку (2 варианта) и Д/З по теме КТП">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span id="mat-ai-draft-label">Собрать черновик через ИИ</span>
+                    </button>
+                </div>
                 <div class="bg-neutral-950/90 border border-amber-400/25 rounded-xl p-3.5 space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <label for="mat-homework" class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
@@ -1258,9 +1282,21 @@
                     <button type="button" onclick="setSorMaxScore(30, true)" class="px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 font-bold transition">30</button>
                 </div>
                 <div class="ml-auto flex items-center gap-1.5 flex-wrap">
+                    <div id="batch-fo-wrap" class="inline-flex items-center gap-1 bg-neutral-900 border border-zinc-700 rounded-lg px-1.5 py-0.5">
+                        <select id="batch-fo-value" class="bg-transparent text-amber-300 font-bold text-xs outline-none cursor-pointer" title="Балл ФО для массового выставления">
+                            <option value="10" class="bg-neutral-900">10</option>
+                            <option value="9" class="bg-neutral-900">9</option>
+                            <option value="8" selected class="bg-neutral-900">8</option>
+                            <option value="7" class="bg-neutral-900">7</option>
+                            <option value="6" class="bg-neutral-900">6</option>
+                            <option value="5" class="bg-neutral-900">5</option>
+                        </select>
+                        <button type="button" onclick="applyBatchFoGrade()" class="px-1.5 py-0.5 rounded bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 font-bold transition" title="Поставить выбранный балл всем присутствующим без оценки">⚡ Всем</button>
+                    </div>
+                    <button type="button" id="journal-voice-btn" onclick="toggleVoiceDictation('journal')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500 text-sky-300 hover:text-white border border-sky-500/35 font-semibold transition" title="Голосовой ввод оценок: скажите «Акенова 9, Босиков Н»">🎙 Голос</button>
                     <button type="button" onclick="markAllStudentsPresent()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 font-semibold transition" title="Отметить всех присутствующими">✓ Все на месте</button>
-                    <button type="button" onclick="toggleJournalImportPanel()" class="px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 font-semibold transition" title="Вставить таблицу оценок по датам из Excel / текста">📥 Импорт по датам</button>
-                    <button type="button" onclick="clearCurrentJournalDate()" class="px-2.5 py-1 rounded-lg bg-red-600/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-semibold transition" title="Очистить оценки за эту дату">🗑 Очистить день</button>
+                    <button type="button" onclick="toggleJournalImportPanel()" class="px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 font-semibold transition" title="Вставить таблицу оценок по датам из Excel / текста">📥 Импорт</button>
+                    <button type="button" onclick="clearCurrentJournalDate()" class="px-2.5 py-1 rounded-lg bg-red-600/15 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-semibold transition" title="Очистить оценки за эту дату">🗑 Очистить</button>
                 </div>
             </div>
 
@@ -1347,7 +1383,11 @@
                     <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 8–10 (высокий)</span>
                 </div>
                 <div class="flex items-center gap-2 self-end sm:self-auto">
-                    <button type="button" onclick="copyJournalForExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 font-semibold transition inline-flex items-center gap-1.5" title="Скопировать таблицу оценок для вставки в Excel">
+                    <button type="button" onclick="copyJournalColumnForEdumark()" class="px-3 py-1.5 rounded-xl bg-sky-600/20 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/35 font-semibold transition inline-flex items-center gap-1.5" title="Скопировать только столбец оценок (в порядке списка) для вставки в Edumark / Кунделик">
+                        <i data-lucide="list-ordered" class="w-3.5 h-3.5"></i>
+                        <span>Edumark</span>
+                    </button>
+                                        <button type="button" onclick="copyJournalForExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 font-semibold transition inline-flex items-center gap-1.5" title="Скопировать таблицу оценок для вставки в Excel">
                         <i data-lucide="table" class="w-3.5 h-3.5"></i>
                         <span>Для Excel</span>
                     </button>
@@ -1454,7 +1494,77 @@
         </div>
     </div>
 
-    <!-- Всплывающее уведомление (Toast) -->
+    <!-- Поповер быстрых комментариев для ученика -->
+    <div id="quick-comment-popover" class="fixed z-[100002] hidden bg-neutral-900 border border-amber-400/40 rounded-xl shadow-2xl p-2 w-56 space-y-1">
+        <div class="text-[10px] font-bold uppercase text-zinc-400 px-1.5 pb-1 border-b border-zinc-800 flex items-center justify-between">
+            <span>Быстрый комментарий</span>
+            <button type="button" onclick="closeQuickCommentPopover()" class="text-zinc-500 hover:text-white">✕</button>
+        </div>
+        <div id="quick-comment-chips" class="flex flex-wrap gap-1 pt-1"></div>
+    </div>
+
+    <!-- Модальное окно: История версий и откат (Undo / Snapshots) -->
+    <div id="snapshots-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[80] hidden items-center justify-center p-4">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/35 w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-zinc-800 bg-neutral-950 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-amber-400/15 border border-amber-400/35 p-2 rounded-xl text-amber-400">
+                        <i data-lucide="history" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">История версий и откат (Ctrl+Z)</h3>
+                        <p class="text-[11px] text-zinc-400">Автоматические снимки перед важными изменениями (хранятся в IndexedDB)</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeSnapshotsModal()" class="text-zinc-400 hover:text-amber-400 p-1 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="px-5 py-2.5 bg-neutral-950/70 border-b border-zinc-800 flex items-center justify-between gap-2 text-xs">
+                <span id="snapshots-storage-info" class="text-zinc-400">Память браузера: подсчёт...</span>
+                <button type="button" onclick="saveManualSnapshot()" class="px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 font-bold transition">+ Сохранить снимок сейчас</button>
+            </div>
+            <div id="snapshots-list" class="p-4 overflow-y-auto space-y-2 flex-1 bg-neutral-950"></div>
+            <div class="px-5 py-3 border-t border-zinc-800 bg-neutral-900 flex justify-end">
+                <button type="button" onclick="closeSnapshotsModal()" class="px-4 py-1.5 rounded-xl text-sm font-bold bg-amber-400 hover:bg-amber-300 text-neutral-950 transition">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Конфликт версий облачной синхронизации -->
+    <div id="cloud-conflict-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[90] hidden items-center justify-center p-4">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-red-500/45 w-full max-w-lg overflow-hidden">
+            <div class="px-5 py-4 border-b border-zinc-800 bg-red-950/40 flex items-center gap-3">
+                <div class="bg-red-600/25 border border-red-500/40 p-2 rounded-xl text-red-400">
+                    <i data-lucide="git-merge" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Обнаружена более новая версия в облаке</h3>
+                    <p class="text-[11px] text-red-200/80">Чтобы не потерять оценки с другого устройства, выберите действие</p>
+                </div>
+            </div>
+            <div class="p-5 space-y-3 text-xs sm:text-sm text-zinc-300">
+                <div id="cloud-conflict-details" class="bg-neutral-950 border border-zinc-800 rounded-xl p-3 text-xs space-y-1"></div>
+                <div class="space-y-2 pt-1">
+                    <button type="button" onclick="resolveCloudConflict('merge')" class="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-xs sm:text-sm transition text-left flex items-center justify-between">
+                        <span>🔀 Умное объединение (рекомендуется)</span>
+                        <span class="text-[10px] font-bold bg-neutral-950/15 px-2 py-0.5 rounded">Без потерь</span>
+                    </button>
+                    <button type="button" onclick="resolveCloudConflict('pull')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 font-bold text-xs sm:text-sm transition text-left">
+                        ⬇️ Загрузить свежую версию из облака (текущую сохранить в откат)
+                    </button>
+                    <button type="button" onclick="resolveCloudConflict('force_push')" class="w-full py-2 px-4 rounded-xl bg-neutral-800 hover:bg-red-600 text-zinc-300 hover:text-white border border-zinc-700 font-semibold text-xs transition text-left">
+                        ⬆️ Перезаписать облако данными с этого устройства
+                    </button>
+                </div>
+            </div>
+            <div class="px-5 py-2.5 border-t border-zinc-800 bg-neutral-950 flex justify-end">
+                <button type="button" onclick="closeCloudConflictModal()" class="px-4 py-1.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+        <!-- Всплывающее уведомление (Toast) -->
     <div id="toast" class="fixed bottom-24 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
         <div class="bg-neutral-900 border border-amber-400/50 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-medium">
             <i data-lucide="check-circle" class="w-4 h-4 text-amber-400"></i>
@@ -1505,6 +1615,9 @@
                 <input type="file" id="assistant-photo-input" accept="image/*" multiple class="hidden" onchange="handleAssistantPhotoFiles(this.files)">
                 <button type="button" onclick="document.getElementById('assistant-photo-input')?.click()" class="bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-zinc-700 font-bold p-2.5 rounded-xl transition active:scale-95 shrink-0" title="Прикрепить фото (список оценок, тетрадь, расписание)">
                     <i data-lucide="image-plus" class="w-4 h-4"></i>
+                </button>
+                <button type="button" id="assistant-voice-btn" onclick="toggleVoiceDictation('assistant')" class="bg-neutral-800 hover:bg-neutral-700 text-sky-300 border border-zinc-700 font-bold p-2.5 rounded-xl transition active:scale-95 shrink-0" title="Голосовой ввод команды">
+                    <i data-lucide="mic" class="w-4 h-4"></i>
                 </button>
                 <textarea id="assistant-input" rows="2" onkeydown="handleAssistantKeydown(event)" onpaste="handleAssistantPaste(event)" placeholder="Например: В понедельник 7Б оценки: Ахметов 8, Иванова 9... или фото" class="flex-1 rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-amber-400 outline-none resize-none"></textarea>
                 <button type="submit" id="assistant-send-btn" class="bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold p-2.5 rounded-xl shadow-md transition active:scale-95 shrink-0" title="Отправить команду">
@@ -2230,7 +2343,12 @@
             }
         }
 
+        let _saveStateTimer = null;
         function saveState() {
+            if (_saveStateTimer) {
+                clearTimeout(_saveStateTimer);
+                _saveStateTimer = null;
+            }
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify({
                     lessons: state.lessons,
@@ -2251,10 +2369,23 @@
                 }));
                 updateSidebarCounters();
                 if (typeof markCloudDirty === 'function') markCloudDirty(true);
+                if (typeof updateStorageMeter === 'function') updateStorageMeter();
             } catch (e) {
                 // Игнорируем переполнение хранилища
             }
         }
+
+        function saveStateDebounced(delayMs = 300) {
+            if (_saveStateTimer) clearTimeout(_saveStateTimer);
+            _saveStateTimer = setTimeout(() => {
+                _saveStateTimer = null;
+                saveState();
+            }, delayMs);
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (_saveStateTimer) saveState();
+        });
 
         function timeToMinutes(tStr) {
             if (!tStr) return 0;
@@ -2376,10 +2507,11 @@
 
             if (foundIdx === -1) {
                 const targetTime = dateObj.getTime();
-                const twoDaysMs = 2 * 24 * 60 * 60 * 1000;
+                const oneDayMs = 24 * 60 * 60 * 1000;
                 foundIdx = list.findIndex(item => {
+                    if (/СОР|СОЧ/i.test(item[2] || '')) return false; // СОР/СОЧ привязываем строго к своей дате
                     const itemDate = parseDDMMYYYY(item[1]);
-                    return Math.abs(itemDate.getTime() - targetTime) <= twoDaysMs;
+                    return Math.abs(itemDate.getTime() - targetTime) <= oneDayMs;
                 });
             }
 
@@ -2464,6 +2596,7 @@
         function renderAll() {
             renderWeekHeader();
             renderStatsBar();
+            if (typeof renderTomorrowChecklist === 'function') renderTomorrowChecklist();
             if (state.viewMode === 'days') {
                 renderDaysView();
             } else {
@@ -3483,6 +3616,7 @@
         }
 
         function confirmResetSchedule() {
+            if (typeof pushAutoSnapshot === 'function') pushAutoSnapshot('Перед сбросом расписания');
             state.lessons = JSON.parse(JSON.stringify(DEFAULT_LESSONS));
             state.rosters = buildInitialRosters();
             state.journalRecords = {};
@@ -3751,10 +3885,12 @@
             }
 
             if (rawVal === '' || rawVal === null) {
-                state.journalRecords[key][studentId].grade = null;
-                saveState();
+                state.journalRecords[key][studentId].sorGrade = null;
+                saveStateDebounced();
                 const pctEl = inputEl?.parentElement?.querySelector('.sor-pct-badge');
                 if (pctEl) pctEl.textContent = '—';
+                const lvlEl = inputEl?.parentElement?.querySelector('.sor-level-badge');
+                if (lvlEl) { lvlEl.textContent = ''; lvlEl.className = 'sor-level-badge text-[10px] font-bold px-1.5 py-0.5 rounded text-zinc-600'; }
                 updateJournalHeaderSummary();
                 return;
             }
@@ -3766,11 +3902,11 @@
                 num = cfg.maxScore;
                 if (inputEl) inputEl.value = String(num);
             }
-            state.journalRecords[key][studentId].grade = num;
+            state.journalRecords[key][studentId].sorGrade = num;
             if (state.journalRecords[key][studentId].status === 'absent') {
                 state.journalRecords[key][studentId].status = 'present';
             }
-            saveState();
+            saveStateDebounced();
 
             const pctVal = Math.round((num / cfg.maxScore) * 100);
             const pctEl = inputEl?.parentElement?.querySelector('.sor-pct-badge');
@@ -3797,6 +3933,7 @@
             let absentCount = 0;
             let hasAny = false;
 
+            const isSorMode = Boolean(cfg && cfg.enabled);
             Object.values(recMap).forEach(r => {
                 if (r.status === 'absent') {
                     absentCount++;
@@ -3804,9 +3941,12 @@
                 } else if (r.status === 'late') {
                     hasAny = true;
                 }
-                if (typeof r.grade === 'number') {
+                const val = isSorMode ? r.sorGrade : r.grade;
+                if (typeof val === 'number') {
                     gradedCount++;
-                    sumGrades += r.grade;
+                    sumGrades += val;
+                    hasAny = true;
+                } else if (!isSorMode && typeof r.sorGrade === 'number') {
                     hasAny = true;
                 }
             });
@@ -3820,21 +3960,33 @@
             };
         }
 
-        function getStudentOverallAverage(className, studentId) {
-            let sum = 0;
-            let count = 0;
-            Object.entries(state.journalRecords).forEach(([jKey, recMap]) => {
-                const cfg = state.sorSochConfigs[jKey];
-                if (cfg && cfg.enabled) return; // СОР/СОЧ с разным макс. баллом не смешиваем с 10-балльным ФО
-                const parts = jKey.split('__');
-                const lId = parts[1];
-                const lesson = state.lessons.find(l => l.id === lId);
-                if (lesson && lesson.className === className && recMap[studentId] && typeof recMap[studentId].grade === 'number') {
-                    sum += recMap[studentId].grade;
-                    count++;
-                }
+        function computeClassFoAveragesMap(className) {
+            const sums = {};
+            const counts = {};
+            const lessonClassById = {};
+            state.lessons.forEach(l => { lessonClassById[l.id] = l.className; });
+
+            Object.entries(state.journalRecords || {}).forEach(([jKey, recMap]) => {
+                const lId = jKey.split('__')[1];
+                if (lessonClassById[lId] !== className) return;
+                Object.entries(recMap || {}).forEach(([stId, r]) => {
+                    if (r && typeof r.grade === 'number') {
+                        sums[stId] = (sums[stId] || 0) + r.grade;
+                        counts[stId] = (counts[stId] || 0) + 1;
+                    }
+                });
             });
-            return count > 0 ? { avg: (sum / count).toFixed(1), count } : null;
+
+            const res = {};
+            Object.keys(counts).forEach(stId => {
+                res[stId] = { avg: (sums[stId] / counts[stId]).toFixed(1), count: counts[stId] };
+            });
+            return res;
+        }
+
+        function getStudentOverallAverage(className, studentId) {
+            const map = computeClassFoAveragesMap(className);
+            return map[studentId] || null;
         }
 
         function updateJournalHeaderSummary() {
@@ -4035,6 +4187,10 @@
                     sorControls.classList.remove('flex');
                 }
             }
+            const batchFoWrap = document.getElementById('batch-fo-wrap');
+            if (batchFoWrap) {
+                batchFoWrap.style.display = sorCfg.enabled ? 'none' : 'inline-flex';
+            }
             if (footerLegend) {
                 if (sorCfg.enabled) {
                     footerLegend.innerHTML = `<span class="font-semibold text-amber-300">Режим СОР / СОЧ:</span><span>Настраиваемый максимум — <strong>${sorCfg.maxScore}</strong> баллов (с автоподсчётом %)</span>`;
@@ -4044,6 +4200,7 @@
                         <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> 1–4 (низкий)</span>
                         <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> 5–7 (средний)</span>
                         <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 8–10 (высокий)</span>
+                        <span class="hidden md:inline-flex items-center gap-1 text-[11px] text-amber-300/80 border-l border-zinc-800 pl-2">⌨️ ↑↓ • 1–9,0 • Н</span>
                     `;
                 }
             }
@@ -4068,21 +4225,22 @@
             }
 
             const recMap = state.journalRecords[key] || {};
+            const foAvgMap = computeClassFoAveragesMap(ctx.className);
 
             container.innerHTML = students.map((st, idx) => {
-                const rec = recMap[st.id] || { status: 'present', grade: null, comment: '' };
-                const overall = getStudentOverallAverage(ctx.className, st.id);
+                const rec = recMap[st.id] || { status: 'present', grade: null, sorGrade: null, comment: '' };
+                const overall = foAvgMap[st.id] || null;
 
                 let gradeControlHtml = '';
                 if (sorCfg.enabled) {
-                    const hasGrade = typeof rec.grade === 'number';
-                    const pctText = hasGrade && sorCfg.maxScore > 0 ? `${Math.round((rec.grade / sorCfg.maxScore) * 100)}%` : '—';
+                    const hasSor = typeof rec.sorGrade === 'number';
+                    const pctText = hasSor && sorCfg.maxScore > 0 ? `${Math.round((rec.sorGrade / sorCfg.maxScore) * 100)}%` : '—';
                     gradeControlHtml = `
                         <div class="inline-flex items-center gap-2 bg-neutral-950 border border-amber-500/40 rounded-xl px-2.5 py-1">
-                            <input type="number" class="sor-grade-input w-16 px-2 py-1 rounded-lg border border-zinc-700 bg-neutral-900 text-amber-300 font-bold text-xs text-center outline-none focus:ring-1 focus:ring-amber-400" min="0" max="${sorCfg.maxScore}" step="0.5" placeholder="Балл" value="${hasGrade ? rec.grade : ''}" oninput="setStudentCustomGrade('${st.id}', this.value, this)" onkeydown="handleSorGradeKeydown(event, this)">
+                            <input type="number" class="sor-grade-input w-16 px-2 py-1 rounded-lg border border-zinc-700 bg-neutral-900 text-amber-300 font-bold text-xs text-center outline-none focus:ring-1 focus:ring-amber-400" min="0" max="${sorCfg.maxScore}" step="0.5" placeholder="Балл" value="${hasSor ? rec.sorGrade : ''}" oninput="setStudentCustomGrade('${st.id}', this.value, this)" onkeydown="handleSorGradeKeydown(event, this)">
                             <span class="sor-max-label text-xs text-zinc-400 font-semibold">/ ${sorCfg.maxScore}</span>
                             <span class="sor-pct-badge text-xs font-bold text-emerald-400 min-w-[36px] text-right">${pctText}</span>
-                            <span class="sor-level-badge text-[10px] font-bold px-1.5 py-0.5 rounded ${hasGrade ? getAchievementLevel(Math.round((rec.grade / sorCfg.maxScore) * 100)).cls : 'text-zinc-600'}">${hasGrade ? getAchievementLevel(Math.round((rec.grade / sorCfg.maxScore) * 100)).label : ''}</span>
+                            <span class="sor-level-badge text-[10px] font-bold px-1.5 py-0.5 rounded ${hasSor ? getAchievementLevel(Math.round((rec.sorGrade / sorCfg.maxScore) * 100)).cls : 'text-zinc-600'}">${hasSor ? getAchievementLevel(Math.round((rec.sorGrade / sorCfg.maxScore) * 100)).label : ''}</span>
                         </div>
                     `;
                 } else {
@@ -4097,8 +4255,9 @@
                     gradeControlHtml = `<div class="flex items-center gap-1 flex-wrap">${gradeButtonsHtml}</div>`;
                 }
 
+                const isActiveKbdRow = (idx === activeJournalRowIdx);
                 return `
-                    <div data-student-row="${st.id}" class="bg-neutral-900 border ${rec.status === 'absent' ? 'border-red-500/40 bg-red-950/20' : 'border-zinc-800'} rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-all">
+                    <div data-student-row="${st.id}" data-row-idx="${idx}" onclick="selectJournalRow(${idx})" class="bg-neutral-900 border ${rec.status === 'absent' ? 'border-red-500/40 bg-red-950/20' : 'border-zinc-800'} ${isActiveKbdRow ? 'ring-2 ring-amber-400/80' : ''} rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-all">
                         <div class="flex items-center justify-between lg:w-64 shrink-0 gap-2">
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2">
@@ -4128,8 +4287,9 @@
 
                         ${gradeControlHtml}
 
-                        <div class="lg:w-44 shrink-0">
-                            <input type="text" value="${escapeHtml(rec.comment || '')}" onchange="setStudentComment('${st.id}', this.value)" placeholder="Комментарий..." class="w-full rounded-lg border border-zinc-800 bg-neutral-950 text-zinc-200 px-2.5 py-1 text-xs focus:ring-1 focus:ring-amber-400 outline-none">
+                        <div class="lg:w-52 shrink-0 flex items-center gap-1">
+                            <input type="text" data-comment-st="${st.id}" value="${escapeHtml(rec.comment || '')}" onchange="setStudentComment('${st.id}', this.value)" placeholder="Комментарий..." class="flex-1 min-w-0 rounded-lg border border-zinc-800 bg-neutral-950 text-zinc-200 px-2.5 py-1 text-xs focus:ring-1 focus:ring-amber-400 outline-none">
+                            <button type="button" onclick="event.stopPropagation(); openQuickCommentPopover('${st.id}', this)" class="px-2 py-1 rounded-lg bg-neutral-950 hover:bg-amber-400 text-zinc-400 hover:text-neutral-950 border border-zinc-800 text-xs font-bold transition shrink-0" title="Быстрые комментарии">💬</button>
                         </div>
                     </div>
                 `;
@@ -4409,7 +4569,7 @@
             return target;
         }
 
-        function applyGradeOrAttendanceToJournal(targetLesson, dateISO, tokenName, tokenVal, extraComment = '') {
+        function applyGradeOrAttendanceToJournal(targetLesson, dateISO, tokenName, tokenVal, extraComment = '', isSor = false) {
             const cls = targetLesson.className;
             const roster = state.rosters[cls] || [];
             const q = String(tokenName || '')
@@ -4454,14 +4614,21 @@
 
             const num = parseFloat(lowVal.replace(',', '.'));
             if (!isNaN(num)) {
-                const dParts = dateISO.split('-').map(Number);
-                const ktpInfo = getLessonKtpInfo(targetLesson, new Date(dParts[0], dParts[1] - 1, dParts[2]));
-                const cfg = getLessonSorConfig(jKey, ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : '');
-                const maxSc = cfg.enabled ? (cfg.maxScore || 20) : 10;
-                const clamped = Math.max(0, Math.min(maxSc, num));
                 state.journalRecords[jKey][student.id].status = 'present';
-                state.journalRecords[jKey][student.id].grade = clamped;
-                return { matched: true, summary: `${student.name}: ${clamped}${extraComment ? ` (${extraComment})` : ''}` };
+                if (isSor) {
+                    const dParts = dateISO.split('-').map(Number);
+                    const ktpInfo = getLessonKtpInfo(targetLesson, new Date(dParts[0], dParts[1] - 1, dParts[2]));
+                    const cfg = getLessonSorConfig(jKey, ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : '');
+                    const maxSc = cfg.maxScore || 20;
+                    const clamped = Math.max(0, Math.min(maxSc, num));
+                    state.sorSochConfigs[jKey] = { enabled: true, maxScore: maxSc };
+                    state.journalRecords[jKey][student.id].sorGrade = clamped;
+                    return { matched: true, summary: `${student.name}: ${clamped}/${maxSc} (СОР/СОЧ)` };
+                } else {
+                    const clamped = Math.max(1, Math.min(10, num));
+                    state.journalRecords[jKey][student.id].grade = clamped;
+                    return { matched: true, summary: `${student.name}: ${clamped}${extraComment ? ` (${extraComment})` : ''}` };
+                }
             }
             return { matched: false, name: student.name };
         }
@@ -4881,7 +5048,8 @@
                     const cleanChunk = chunk.replace(/\([^)]+\)/g, '').trim();
                     const m = cleanChunk.match(/^([А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ\s.]+?)\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н\/б|н|оп\.?|опозд)$/i);
                     if (m) {
-                        const resItem = applyGradeOrAttendanceToJournal(targetLesson, dateISO, m[1].trim(), m[2].trim(), extraComm);
+                        const isExplicitSor = /(?:^|[^А-Яа-яЁё])(сор|соч)(?=$|[^А-Яа-яЁё0-9])/i.test(lower);
+                        const resItem = applyGradeOrAttendanceToJournal(targetLesson, dateISO, m[1].trim(), m[2].trim(), extraComm, isExplicitSor);
                         if (resItem.matched) applied.push(resItem.summary);
                         else skipped.push(chunk);
                     } else if (chunk) {
@@ -6420,10 +6588,13 @@
         function computeQuarterEntries(className, qNum, subjectFilter) {
             const [qStart, qEnd] = getQuarterBounds(qNum);
             const entries = [];
+            const lessonById = {};
+            state.lessons.forEach(l => { lessonById[l.id] = l; });
+
             Object.entries(state.journalRecords || {}).forEach(([jKey, recMap]) => {
                 const [dateISO, lessonId] = jKey.split('__');
                 if (!dateISO || !lessonId) return;
-                const lesson = state.lessons.find(l => l.id === lessonId);
+                const lesson = lessonById[lessonId];
                 if (!lesson || lesson.className !== className) return;
                 const [y, m, d] = dateISO.split('-').map(Number);
                 const dObj = new Date(y, m - 1, d);
@@ -6433,22 +6604,40 @@
 
                 const topic = ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : ktpInfo.subjectName;
                 const cfg = getLessonSorConfig(jKey, topic);
-                let kind = 'FO';
-                if (/СОЧ/i.test(topic)) kind = 'SOCH';
-                else if (/СОР/i.test(topic) || cfg.enabled) kind = 'SOR';
+                const vals = Object.values(recMap || {});
+                const hasFoOrAtt = vals.some(r => r && (typeof r.grade === 'number' || r.status === 'absent' || r.status === 'late'));
+                const hasSor = vals.some(r => r && typeof r.sorGrade === 'number');
 
-                entries.push({
-                    jKey,
-                    dateISO,
-                    dateShort: formatDateShort(dObj),
-                    lessonId,
-                    kind,
-                    maxScore: kind === 'FO' ? 10 : (cfg.maxScore || 20),
-                    topic,
-                    recMap
-                });
+                // ФО (1–10) всегда идёт отдельной записью kind='FO' и читает только r.grade
+                if (hasFoOrAtt) {
+                    entries.push({
+                        jKey,
+                        dateISO,
+                        dateShort: formatDateShort(dObj),
+                        lessonId,
+                        kind: 'FO',
+                        maxScore: 10,
+                        topic,
+                        recMap
+                    });
+                }
+
+                // СОР / СОЧ идёт отдельной записью и читает только r.sorGrade
+                if (hasSor) {
+                    const sumKind = /СОЧ/i.test(topic) ? 'SOCH' : 'SOR';
+                    entries.push({
+                        jKey,
+                        dateISO,
+                        dateShort: formatDateShort(dObj),
+                        lessonId,
+                        kind: sumKind,
+                        maxScore: cfg.maxScore || (sumKind === 'SOCH' ? 20 : 15),
+                        topic,
+                        recMap
+                    });
+                }
             });
-            entries.sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+            entries.sort((a, b) => a.dateISO.localeCompare(b.dateISO) || (a.kind === 'FO' ? -1 : 1));
             return entries;
         }
 
@@ -6457,21 +6646,30 @@
             let sorEarned = 0, sorMax = 0;
             let sochEarned = 0, sochMax = 0;
             let absences = 0;
+            const countedAbsenceKeys = new Set();
 
             entries.forEach(en => {
                 const r = en.recMap[studentId];
                 if (!r) return;
-                if (r.status === 'absent') absences++;
-                if (typeof r.grade !== 'number') return;
+                if (r.status === 'absent' && !countedAbsenceKeys.has(en.jKey)) {
+                    absences++;
+                    countedAbsenceKeys.add(en.jKey);
+                }
                 if (en.kind === 'FO') {
-                    foSum += r.grade;
-                    foCnt++;
+                    if (typeof r.grade === 'number') {
+                        foSum += r.grade;
+                        foCnt++;
+                    }
                 } else if (en.kind === 'SOR') {
-                    sorEarned += r.grade;
-                    sorMax += en.maxScore;
+                    if (typeof r.sorGrade === 'number') {
+                        sorEarned += r.sorGrade;
+                        sorMax += en.maxScore;
+                    }
                 } else if (en.kind === 'SOCH') {
-                    sochEarned += r.grade;
-                    sochMax += en.maxScore;
+                    if (typeof r.sorGrade === 'number') {
+                        sochEarned += r.sorGrade;
+                        sochMax += en.maxScore;
+                    }
                 }
             });
 
@@ -6533,13 +6731,16 @@
                 const markCls = calc.mark === '5' ? 'bg-emerald-500/20 text-emerald-300' : (calc.mark === '4' ? 'bg-amber-400/20 text-amber-300' : (calc.mark === '3' ? 'bg-orange-500/20 text-orange-300' : (calc.mark === '2' ? 'bg-red-600/25 text-red-300' : 'text-zinc-500')));
                 const cells = entries.map(en => {
                     const r = en.recMap[st.id];
-                    if (!r) return `<td class="py-2 px-2 text-center border-l border-zinc-800/60 text-zinc-700">·</td>`;
-                    if (r.status === 'absent') return `<td class="py-2 px-2 text-center border-l border-zinc-800/60 text-red-400 font-bold">Н</td>`;
-                    if (typeof r.grade === 'number') {
-                        const txt = en.kind === 'FO' ? r.grade : `${r.grade}/${en.maxScore}`;
-                        return `<td class="py-2 px-2 text-center border-l border-zinc-800/60 text-zinc-100 font-semibold tabular-nums">${txt}</td>`;
+                    const safeName = escapeHtml(st.name).replace(/'/g, "\'");
+                    const clickAttr = `onclick="editQuarterSummaryCell('${en.jKey}', '${st.id}', '${en.kind}', ${en.maxScore}, '${safeName}', '${en.dateShort}')" title="Нажмите, чтобы изменить оценку"`;
+                    if (!r) return `<td ${clickAttr} class="cursor-pointer hover:bg-amber-400/20 py-2 px-2 text-center border-l border-zinc-800/60 text-zinc-700 transition">·</td>`;
+                    if (en.kind === 'FO' && r.status === 'absent') return `<td ${clickAttr} class="cursor-pointer hover:bg-amber-400/20 py-2 px-2 text-center border-l border-zinc-800/60 text-red-400 font-bold transition">Н</td>`;
+                    const gVal = en.kind === 'FO' ? r.grade : r.sorGrade;
+                    if (typeof gVal === 'number') {
+                        const txt = en.kind === 'FO' ? gVal : `${gVal}/${en.maxScore}`;
+                        return `<td ${clickAttr} class="cursor-pointer hover:bg-amber-400/20 py-2 px-2 text-center border-l border-zinc-800/60 text-zinc-100 font-semibold tabular-nums transition">${txt}</td>`;
                     }
-                    return `<td class="py-2 px-2 text-center border-l border-zinc-800/60 text-zinc-500">+</td>`;
+                    return `<td ${clickAttr} class="cursor-pointer hover:bg-amber-400/20 py-2 px-2 text-center border-l border-zinc-800/60 text-zinc-500 transition">+</td>`;
                 }).join('');
 
                 return `
@@ -7010,12 +7211,12 @@
 
                         const sumCells = sumEntries.map(se => {
                             const r = (state.journalRecords[se.jKey] || {})[st.id];
-                            const hasGrade = r && typeof r.grade === 'number';
-                            const pct = hasGrade && se.maxScore > 0 ? Math.round((r.grade / se.maxScore) * 100) : null;
+                            const hasSor = r && typeof r.sorGrade === 'number';
+                            const pct = hasSor && se.maxScore > 0 ? Math.round((r.sorGrade / se.maxScore) * 100) : null;
                             return `<td class="py-1 px-1.5 text-center border-l border-zinc-800/60 tabular-nums">
                                 <div class="inline-flex items-center justify-center gap-1">
-                                    <input type="number" data-col-jkey="${se.jKey}" min="0" max="${se.maxScore}" step="0.5" placeholder="—" value="${hasGrade ? r.grade : ''}" onchange="setGradesReportCellScore('${se.jKey}', '${st.id}', ${se.maxScore}, this.value, this)" onkeydown="handleGradesReportKeydown(event, this)" class="w-12 px-1 py-0.5 rounded bg-neutral-900 border border-zinc-700 focus:border-amber-400 text-center text-xs font-bold text-white outline-none">
-                                    ${pct !== null ? `<span class="text-[10px] text-emerald-400">${pct}%</span>` : ''}
+                                    <input type="number" data-col-jkey="${se.jKey}" min="0" max="${se.maxScore}" step="0.5" placeholder="—" value="${hasSor ? r.sorGrade : ''}" onchange="setGradesReportCellScore('${se.jKey}', '${st.id}', ${se.maxScore}, this.value, this, '${cls}', '${escapeHtml(subj)}', ${qNum})" onkeydown="handleGradesReportKeydown(event, this)" class="w-12 px-1 py-0.5 rounded bg-neutral-900 border border-zinc-700 focus:border-amber-400 text-center text-xs font-bold text-white outline-none">
+                                    <span class="rep-cell-pct text-[10px] text-emerald-400 min-w-[26px] text-left">${pct !== null ? `${pct}%` : ''}</span>
                                 </div>
                             </td>`;
                         }).join('');
@@ -7159,10 +7360,10 @@
             if (entry && entry.recMap) {
                 students.forEach(st => {
                     const r = entry.recMap[st.id];
-                    if (!r || typeof r.grade !== 'number') return;
+                    if (!r || typeof r.sorGrade !== 'number') return;
                     written++;
                     const maxSc = entry.maxScore || 20;
-                    const pct = (r.grade / maxSc) * 100;
+                    const pct = (r.sorGrade / maxSc) * 100;
                     if (pct < 40) low++;
                     else if (pct < 85) mid++;
                     else high++;
@@ -7843,6 +8044,7 @@
             const ctx = state.activeJournalContext;
             if (!ctx) return;
             if (!confirm(`Очистить все оценки и отметки посещаемости для ${ctx.className} за ${ctx.dateDisplay}?`)) return;
+            if (typeof pushAutoSnapshot === 'function') pushAutoSnapshot(`Перед очисткой ${ctx.className} (${ctx.dateDisplay})`);
             const key = getJournalKey(ctx.dateISO, ctx.lessonId);
             delete state.journalRecords[key];
             saveState();
@@ -7870,6 +8072,7 @@
                 showToast('Вставьте таблицу или список оценок по датам');
                 return;
             }
+            if (typeof pushAutoSnapshot === 'function') pushAutoSnapshot(`Перед импортом оценок (${ctx.className})`);
             const multiRes = runMultiDateTextCommands(raw, ctx.className);
             if (multiRes && multiRes.ok) {
                 ta.value = '';
@@ -7894,15 +8097,17 @@
         function editQuarterSummaryCell(jKey, studentId, kind, maxScore, studentName, dateShort) {
             if (!state.journalRecords[jKey]) state.journalRecords[jKey] = {};
             const curRec = state.journalRecords[jKey][studentId] || { status: 'present', grade: null, comment: '' };
-            const curVal = curRec.status === 'absent' ? 'Н' : (typeof curRec.grade === 'number' ? String(curRec.grade) : '');
-            const hint = kind === 'FO' ? 'балл 1–10, «Н» (отсутствовал) или пусто для очистки' : `балл 0–${maxScore}, «Н» или пусто`;
-            const input = prompt(`${studentName} (${dateShort}):\nВведите ${hint}:`, curVal);
+            const isFo = kind === 'FO';
+            const curNum = isFo ? curRec.grade : curRec.sorGrade;
+            const curVal = (isFo && curRec.status === 'absent') ? 'Н' : (typeof curNum === 'number' ? String(curNum) : '');
+            const hint = isFo ? 'балл ФО 1–10, «Н» (отсутствовал) или пусто' : `балл СОР/СОЧ 0–${maxScore} или пусто`;
+            const input = prompt(`${studentName} (${dateShort}, ${isFo ? 'ФО' : kind}):\nВведите ${hint}:`, curVal);
             if (input === null) return;
             const trimmed = input.trim().toLowerCase();
             if (trimmed === '') {
-                curRec.status = 'present';
-                curRec.grade = null;
-            } else if (trimmed === 'н' || trimmed === 'отс') {
+                if (isFo) { curRec.status = 'present'; curRec.grade = null; }
+                else { curRec.sorGrade = null; }
+            } else if (isFo && (trimmed === 'н' || trimmed === 'отс')) {
                 curRec.status = 'absent';
                 curRec.grade = null;
             } else {
@@ -7911,9 +8116,10 @@
                     showToast('Некорректное значение');
                     return;
                 }
-                const lim = kind === 'FO' ? 10 : (maxScore || 20);
+                const lim = isFo ? 10 : (maxScore || 20);
                 curRec.status = 'present';
-                curRec.grade = Math.max(0, Math.min(lim, num));
+                if (isFo) curRec.grade = Math.max(1, Math.min(10, num));
+                else curRec.sorGrade = Math.max(0, Math.min(lim, num));
             }
             state.journalRecords[jKey][studentId] = curRec;
             saveState();
@@ -7971,27 +8177,54 @@
             return { allEntries: [...foEntries, ...allSum], sumEntries: allSum };
         }
 
-        function setGradesReportCellScore(jKey, studentId, maxScore, rawVal, inputEl) {
+        function setGradesReportCellScore(jKey, studentId, maxScore, rawVal, inputEl, cls, subj, qNum) {
             if (!state.sorSochConfigs[jKey]) {
                 state.sorSochConfigs[jKey] = { enabled: true, maxScore: maxScore || 20 };
             }
             if (!state.journalRecords[jKey]) state.journalRecords[jKey] = {};
             if (!state.journalRecords[jKey][studentId]) {
-                state.journalRecords[jKey][studentId] = { status: 'present', grade: null, comment: '' };
+                state.journalRecords[jKey][studentId] = { status: 'present', grade: null, sorGrade: null, comment: '' };
             }
 
+            let num = null;
             if (rawVal === '' || rawVal === null) {
-                state.journalRecords[jKey][studentId].grade = null;
+                state.journalRecords[jKey][studentId].sorGrade = null;
             } else {
-                let num = parseFloat(String(rawVal).replace(',', '.'));
+                num = parseFloat(String(rawVal).replace(',', '.'));
                 if (isNaN(num)) return;
                 num = Math.max(0, Math.min(maxScore, num));
                 if (inputEl) inputEl.value = String(num);
                 state.journalRecords[jKey][studentId].status = 'present';
-                state.journalRecords[jKey][studentId].grade = num;
+                state.journalRecords[jKey][studentId].sorGrade = num;
             }
-            saveState();
-            renderGradesAndReportsSection();
+            saveStateDebounced(250);
+
+            // Точечное обновление % и итогов строки без перерисовки всей таблицы (фокус не теряется!)
+            const pctSpan = inputEl?.parentElement?.querySelector('.rep-cell-pct');
+            if (pctSpan) {
+                pctSpan.textContent = (num !== null && maxScore > 0) ? `${Math.round((num / maxScore) * 100)}%` : '';
+            }
+            const tr = inputEl?.closest('tr');
+            if (tr && cls && subj) {
+                const { allEntries } = getPlannedAndRecordedAssessments(cls, qNum || state.reportsQuarter || 2, subj);
+                const qCalc = calcStudentQuarterGrade(studentId, allEntries);
+                const annCalc = calcStudentAnnualMark(studentId, cls, subj);
+                const tds = tr.querySelectorAll('td');
+                if (tds.length >= 3) {
+                    const pctTd = tds[tds.length - 3];
+                    const qTd = tds[tds.length - 2];
+                    const annTd = tds[tds.length - 1];
+                    if (pctTd) pctTd.textContent = qCalc.finalPct !== null ? `${qCalc.finalPct}%` : '—';
+                    if (qTd) {
+                        const qMarkCls = qCalc.mark === '5' ? 'bg-emerald-500/20 text-emerald-300' : (qCalc.mark === '4' ? 'bg-amber-400/20 text-amber-300' : (qCalc.mark === '3' ? 'bg-orange-500/20 text-orange-300' : (qCalc.mark === '2' ? 'bg-red-600/25 text-red-300' : 'text-zinc-500')));
+                        qTd.innerHTML = `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold ${qMarkCls}">${qCalc.mark}</span>`;
+                    }
+                    if (annTd) {
+                        const annMarkCls = annCalc.annualMark === '5' ? 'bg-emerald-500 text-neutral-950' : (annCalc.annualMark === '4' ? 'bg-amber-400 text-neutral-950' : (annCalc.annualMark === '3' ? 'bg-orange-500 text-neutral-950' : (annCalc.annualMark === '2' ? 'bg-red-600 text-white' : 'bg-neutral-800 text-zinc-500')));
+                        annTd.innerHTML = `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold ${annMarkCls}">${annCalc.annualMark}</span>`;
+                    }
+                }
+            }
         }
 
         function handleGradesReportKeydown(e, inputEl) {
@@ -8092,6 +8325,655 @@
         }
 
         // ==========================================
+        // 18.10. V8: БЫСТРЫЙ ВВОД ОЦЕНОК, ГОЛОС, ШАБЛОНЫ/ИИ-ЧЕРНОВИК, ЧЕК-ЛИСТ «НА ЗАВТРА», ОТКАТ (IDB) И SW
+        // ==========================================
+        let activeJournalRowIdx = -1;
+        let _quickCommentTargetStId = null;
+        let _activeVoiceRec = null;
+        let _activeVoiceTarget = null;
+
+        const QUICK_COMMENT_CHIPS = [
+            'Отличный ответ',
+            'Активная работа',
+            'Нет тетради',
+            'Не выучил правило',
+            'Списать с доски',
+            'Пересдача',
+            'Помощь на уроке'
+        ];
+
+        function selectJournalRow(idx) {
+            activeJournalRowIdx = idx;
+            document.querySelectorAll('#journal-students-container [data-student-row]').forEach(el => {
+                const rIdx = Number(el.getAttribute('data-row-idx'));
+                if (rIdx === idx) {
+                    el.classList.add('ring-2', 'ring-amber-400/80');
+                } else {
+                    el.classList.remove('ring-2', 'ring-amber-400/80');
+                }
+            });
+        }
+
+        function applyBatchFoGrade() {
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            const val = Number(document.getElementById('batch-fo-value')?.value || 8);
+            if (isNaN(val) || val < 1 || val > 10) return;
+
+            const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+            const students = state.rosters[ctx.className] || [];
+            if (!state.journalRecords[key]) state.journalRecords[key] = {};
+
+            const targetsNoGrade = students.filter(st => {
+                const r = state.journalRecords[key][st.id];
+                return (!r || r.status !== 'absent') && (!r || typeof r.grade !== 'number');
+            });
+
+            let overwriteAll = false;
+            if (targetsNoGrade.length === 0) {
+                if (!confirm(`У всех присутствующих уже есть оценки ФО. Перезаписать их на ${val}?`)) return;
+                overwriteAll = true;
+            }
+
+            pushAutoSnapshot(`Перед массовым выставлением ФО=${val} (${ctx.className})`);
+
+            let count = 0;
+            students.forEach(st => {
+                if (!state.journalRecords[key][st.id]) {
+                    state.journalRecords[key][st.id] = { status: 'present', grade: null, sorGrade: null, comment: '' };
+                }
+                const rec = state.journalRecords[key][st.id];
+                if (rec.status === 'absent') return;
+                if (overwriteAll || typeof rec.grade !== 'number') {
+                    rec.grade = val;
+                    count++;
+                }
+            });
+
+            saveState();
+            renderJournalModalContent();
+            showToast(`⚡ Выставлено ${val} баллов: ${count} уч.`);
+        }
+
+        function openQuickCommentPopover(studentId, btnEl) {
+            const pop = document.getElementById('quick-comment-popover');
+            const chipsBox = document.getElementById('quick-comment-chips');
+            if (!pop || !chipsBox) return;
+
+            _quickCommentTargetStId = studentId;
+            chipsBox.innerHTML = QUICK_COMMENT_CHIPS.map(txt => `
+                <button type="button" onclick="applyQuickCommentChip('${escapeHtml(txt)}')" class="text-[11px] px-2 py-1 rounded-lg bg-neutral-950 hover:bg-amber-400 text-zinc-200 hover:text-neutral-950 border border-zinc-800 font-medium transition">${escapeHtml(txt)}</button>
+            `).join('') + `<button type="button" onclick="applyQuickCommentChip('')" class="text-[11px] px-2 py-1 rounded-lg bg-red-950/60 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-semibold transition">Очистить</button>`;
+
+            const rect = btnEl.getBoundingClientRect();
+            const topPos = Math.min(window.innerHeight - 170, rect.bottom + 6);
+            const leftPos = Math.max(12, Math.min(window.innerWidth - 236, rect.right - 224));
+            pop.style.top = `${topPos}px`;
+            pop.style.left = `${leftPos}px`;
+            pop.classList.remove('hidden');
+        }
+
+        function closeQuickCommentPopover() {
+            const pop = document.getElementById('quick-comment-popover');
+            if (pop) pop.classList.add('hidden');
+            _quickCommentTargetStId = null;
+        }
+
+        function applyQuickCommentChip(chipText) {
+            if (!_quickCommentTargetStId) return;
+            const stId = _quickCommentTargetStId;
+            const inp = document.querySelector(`input[data-comment-st="${stId}"]`);
+            let nextVal = chipText;
+            if (chipText && inp && inp.value.trim()) {
+                if (!inp.value.includes(chipText)) {
+                    nextVal = `${inp.value.trim()}; ${chipText}`;
+                } else {
+                    nextVal = inp.value.trim();
+                }
+            }
+            if (inp) inp.value = nextVal;
+            setStudentComment(stId, nextVal);
+            closeQuickCommentPopover();
+        }
+
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('quick-comment-popover');
+            if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target)) {
+                closeQuickCommentPopover();
+            }
+        });
+
+        function copyJournalColumnForEdumark() {
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            const students = state.rosters[ctx.className] || [];
+            const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+            const recMap = state.journalRecords[key] || {};
+            const cfg = getLessonSorConfig(key, ctx.ktpTopic);
+
+            const colLines = students.map(st => {
+                const r = recMap[st.id];
+                if (!r) return '';
+                if (!cfg.enabled && r.status === 'absent') return 'Н';
+                const val = cfg.enabled ? r.sorGrade : r.grade;
+                return typeof val === 'number' ? String(val) : '';
+            });
+            copyTextSafe(colLines.join('\n'));
+            showToast(`📋 Столбец оценок (${cfg.enabled ? 'СОР/СОЧ' : 'ФО'}, ${students.length} строк) скопирован для Edumark`);
+        }
+
+        // Клавиатурная навигация в журнале + Ctrl+Z (Undo)
+        document.addEventListener('keydown', (e) => {
+            const tag = (document.activeElement?.tagName || '').toLowerCase();
+            const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable;
+
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !isTyping) {
+                e.preventDefault();
+                undoLastSnapshot();
+                return;
+            }
+
+            if (isTyping) return;
+
+            const jModal = document.getElementById('journal-modal');
+            if (!jModal || jModal.classList.contains('hidden') || state.journalTab !== 'lesson') return;
+            const ctx = state.activeJournalContext;
+            if (!ctx) return;
+            const students = state.rosters[ctx.className] || [];
+            if (students.length === 0) return;
+
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (activeJournalRowIdx < 0) activeJournalRowIdx = 0;
+                else activeJournalRowIdx = e.key === 'ArrowDown'
+                    ? Math.min(students.length - 1, activeJournalRowIdx + 1)
+                    : Math.max(0, activeJournalRowIdx - 1);
+                selectJournalRow(activeJournalRowIdx);
+                const rowEl = document.querySelector(`#journal-students-container [data-row-idx="${activeJournalRowIdx}"]`);
+                if (rowEl) rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                return;
+            }
+
+            if (activeJournalRowIdx < 0 || activeJournalRowIdx >= students.length) return;
+            const st = students[activeJournalRowIdx];
+            const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+            const sorCfg = getLessonSorConfig(key, ctx.ktpTopic);
+
+            if (!sorCfg.enabled && /^[0-9]$/.test(e.key)) {
+                e.preventDefault();
+                const gradeVal = e.key === '0' ? 10 : Number(e.key);
+                setStudentGrade(st.id, gradeVal);
+                if (activeJournalRowIdx < students.length - 1) {
+                    activeJournalRowIdx++;
+                    selectJournalRow(activeJournalRowIdx);
+                }
+                return;
+            }
+
+            const lowKey = e.key.toLowerCase();
+            if (lowKey === 'н' || lowKey === 'y') {
+                e.preventDefault();
+                setStudentAttendance(st.id, 'absent');
+                if (activeJournalRowIdx < students.length - 1) {
+                    activeJournalRowIdx++;
+                    selectJournalRow(activeJournalRowIdx);
+                }
+            } else if (lowKey === 'б' || lowKey === ',') {
+                e.preventDefault();
+                setStudentAttendance(st.id, 'present');
+            } else if (lowKey === 'о' || lowKey === 'j') {
+                e.preventDefault();
+                setStudentAttendance(st.id, 'late');
+            }
+        });
+
+        // Голосовой ввод (Web Speech API)
+        function normalizeSpokenGradesText(raw) {
+            let s = String(raw || '').toLowerCase();
+            const map = [
+                [/(^|\s)десять(?=\s|,|$)/g, '$110'],
+                [/(^|\s)девять(?=\s|,|$)/g, '$19'],
+                [/(^|\s)восемь(?=\s|,|$)/g, '$18'],
+                [/(^|\s)семь(?=\s|,|$)/g, '$17'],
+                [/(^|\s)шесть(?=\s|,|$)/g, '$16'],
+                [/(^|\s)пять(?=\s|,|$)/g, '$15'],
+                [/(^|\s)четыре(?=\s|,|$)/g, '$14'],
+                [/(^|\s)три(?=\s|,|$)/g, '$13'],
+                [/(^|\s)два(?=\s|,|$)/g, '$12'],
+                [/(^|\s)(один|единица)(?=\s|,|$)/g, '$11'],
+                [/(^|\s)(энка|отсутствует|отсутствовал|не было|нет)(?=\s|,|$)/g, '$1Н'],
+                [/(^|\s)(опоздал|опоздала)(?=\s|,|$)/g, '$1Оп.']
+            ];
+            map.forEach(([re, rep]) => { s = s.replace(re, rep); });
+            return s.trim();
+        }
+
+        function setVoiceBtnState(target, isListening) {
+            const jBtn = document.getElementById('journal-voice-btn');
+            const aBtn = document.getElementById('assistant-voice-btn');
+            if (jBtn) {
+                if (target === 'journal' && isListening) {
+                    jBtn.className = 'px-2.5 py-1 rounded-lg bg-red-600 text-white border border-red-400 font-bold animate-pulse transition';
+                    jBtn.textContent = '⏹ Слушаю...';
+                } else {
+                    jBtn.className = 'px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500 text-sky-300 hover:text-white border border-sky-500/35 font-semibold transition';
+                    jBtn.textContent = '🎙 Голос';
+                }
+            }
+            if (aBtn) {
+                if (target === 'assistant' && isListening) {
+                    aBtn.className = 'bg-red-600 text-white border border-red-400 font-bold p-2.5 rounded-xl animate-pulse shrink-0';
+                } else {
+                    aBtn.className = 'bg-neutral-800 hover:bg-neutral-700 text-sky-300 border border-zinc-700 font-bold p-2.5 rounded-xl transition active:scale-95 shrink-0';
+                }
+            }
+        }
+
+        function toggleVoiceDictation(target) {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                showToast('Голосовой ввод не поддерживается в этом браузере (используйте Chrome/Edge)');
+                return;
+            }
+            if (_activeVoiceRec) {
+                const prevTarget = _activeVoiceTarget;
+                try { _activeVoiceRec.stop(); } catch (_) {}
+                _activeVoiceRec = null;
+                _activeVoiceTarget = null;
+                setVoiceBtnState(prevTarget, false);
+                if (prevTarget === target) return;
+            }
+
+            const rec = new SpeechRec();
+            rec.lang = 'ru-RU';
+            rec.interimResults = false;
+            rec.maxAlternatives = 1;
+            _activeVoiceRec = rec;
+            _activeVoiceTarget = target;
+            setVoiceBtnState(target, true);
+
+            rec.onresult = (ev) => {
+                const transcript = ev.results?.[0]?.[0]?.transcript || '';
+                if (!transcript.trim()) return;
+                const normalized = normalizeSpokenGradesText(transcript);
+
+                if (target === 'journal') {
+                    const ctx = state.activeJournalContext;
+                    if (!ctx) return;
+                    const key = getJournalKey(ctx.dateISO, ctx.lessonId);
+                    const cfg = getLessonSorConfig(key, ctx.ktpTopic);
+                    const prefix = cfg.enabled
+                        ? `${ctx.dateDisplay} ${ctx.className} СОР оценки: `
+                        : `${ctx.dateDisplay} ${ctx.className} оценки: `;
+                    const res = parseAssistantCommand(prefix + normalized);
+                    if (res && res.ok) {
+                        renderJournalModalContent();
+                        showToast(`🎙 ${res.reply.split('\n')[1] || res.reply}`);
+                    } else {
+                        showToast(`🎙 Распознано: «${transcript}» — не удалось применить`);
+                    }
+                } else {
+                    const inp = document.getElementById('assistant-input');
+                    if (inp) {
+                        inp.value = inp.value ? `${inp.value} ${normalized}` : normalized;
+                        inp.focus();
+                    }
+                    showToast('🎙 Текст продиктован — нажмите Enter для отправки');
+                }
+            };
+            rec.onerror = (ev) => {
+                showToast(`Ошибка микрофона: ${ev.error || 'нет доступа'}`);
+            };
+            rec.onend = () => {
+                setVoiceBtnState(target, false);
+                _activeVoiceRec = null;
+                _activeVoiceTarget = null;
+            };
+            try {
+                rec.start();
+            } catch (err) {
+                setVoiceBtnState(target, false);
+                showToast('Не удалось запустить микрофон');
+            }
+        }
+
+        // Шаблоны типовых уроков + ИИ-генератор черновика
+        const LESSON_TEMPLATES = {
+            new_topic: {
+                goals: '1. Познакомить учащихся с новым правилом/понятием по теме урока.\n2. Отработать навык применения на первичных примерах.\n3. Сформировать критерии самооценки (ФО 1–10).',
+                handouts: 'Этап 1. Разминка / орфографическая пятиминутка (5 мин).\nЭтап 2. Объяснение нового материала + опорная схема (12 мин).\nЭтап 3. Первичное закрепление в парах (13 мин).\nЭтап 4. Мини-проверка и рефлексия «Светофор» (10 мин).',
+                extra: 'Проектор, опорная таблица, маркеры/карточки.'
+            },
+            practice: {
+                goals: '1. Закрепить орфографический/пунктуационный навык по теме.\n2. Провести дифференцированную работу по 2 вариантам с взаимопроверкой.',
+                handouts: 'ВАРИАНТ 1:\n1. Спишите, вставьте пропущенные буквы и расставьте знаки препинания.\n2. Выполните разбор выделенного слова/предложения.\n\nВАРИАНТ 2:\n1. Спишите, раскройте скобки и объясните орфограммы.\n2. Составьте 2 собственных предложения по схеме.',
+                extra: 'Раздаточные карточки (А4, 2 варианта на лист), ключи для взаимопроверки.'
+            },
+            sor_prep: {
+                goals: '1. Повторить и систематизировать ключевые правила раздела.\n2. Разобрать типовые задания и дескрипторы предстоящего СОР/СОЧ.',
+                handouts: 'Блок 1. Чтение текста и определение основной мысли (3 балла).\nБлок 2. Языковой анализ и орфография/пунктуация (5 баллов).\nБлок 3. Творческое мини-высказывание по критериям (4 балла).\nРабота над типичными ошибками.',
+                extra: 'Образцы заданий СОР, таблица дескрипторов, листы самооценки.'
+            },
+            lit_analysis: {
+                goals: '1. Проанализировать идейно-тематическое содержание и образы героев произведения.\n2. Научиться подкреплять тезисы цитатами из текста.',
+                handouts: 'Вопросы для анализа текста:\n1. Какова главная конфликтная ситуация в эпизоде?\n2. Какие художественные детали и тропы использует автор?\n3. Подберите 2 цитаты для характеристики главного героя.\n4. Какой нравственный урок выносим из прочитанного?',
+                extra: 'Тексты произведения, аудиофрагмент / иллюстрации, таблица характеристики героя.'
+            }
+        };
+
+        function applyLessonTemplate(tplKey) {
+            const tpl = LESSON_TEMPLATES[tplKey];
+            if (!tpl) return;
+            const gEl = document.getElementById('mat-goals');
+            const hEl = document.getElementById('mat-handouts');
+            const eEl = document.getElementById('mat-extra');
+            if (gEl && !gEl.value.trim()) gEl.value = tpl.goals;
+            else if (gEl) gEl.value = gEl.value.trim() + '\n\n' + tpl.goals;
+            if (hEl && !hEl.value.trim()) hEl.value = tpl.handouts;
+            else if (hEl) hEl.value = hEl.value.trim() + '\n\n' + tpl.handouts;
+            if (eEl && !eEl.value.trim()) eEl.value = tpl.extra;
+            showToast('Шаблон урока подставлен — можно редактировать');
+        }
+
+        async function generateLessonDraftWithAi() {
+            const ctx = state.activeMaterialsContext;
+            if (!ctx) return;
+            const btn = document.getElementById('mat-ai-draft-btn');
+            const lbl = document.getElementById('mat-ai-draft-label');
+            const gEl = document.getElementById('mat-goals');
+            const hEl = document.getElementById('mat-handouts');
+            const hwEl = document.getElementById('mat-homework');
+            const eEl = document.getElementById('mat-extra');
+
+            if ((gEl?.value.trim() || hEl?.value.trim() || hwEl?.value.trim()) &&
+                !confirm('В полях уже есть текст. Заменить его новым черновиком от ИИ?')) {
+                return;
+            }
+
+            if (btn) btn.disabled = true;
+            if (lbl) lbl.textContent = 'Генерирую...';
+
+            const classMem = (state.aiReflections || [])
+                .filter(r => r.className === ctx.className)
+                .slice(0, 3)
+                .map(r => `[${r.dateDisplay}] ${r.summary}`)
+                .join(' | ');
+
+            const promptText = [
+                'Составь готовый практичный черновик урока для школы Казахстана (10-балльная система ФО).',
+                `Класс: ${ctx.className}. Предмет: ${ctx.subjectName}. Тема по КТП: ${ctx.ktpTopic}.`,
+                classMem ? `Учти заметки по этому классу: ${classMem}.` : '',
+                'Верни ответ СТРОГО с четырьмя разделителями (без markdown-звёздочек):',
+                '===ЦЕЛИ===',
+                '(2–3 конкретные цели обучения и критерии успеха)',
+                '===РАЗДАТКА===',
+                '(Готовые задания-карточки для печати: Вариант 1 и Вариант 2, по 3 разноуровневых задания)',
+                '===ДЗ===',
+                '(Краткое, чёткое домашнее задание на 10–15 минут)',
+                '===ОБОРУДОВАНИЕ===',
+                '(1 строка: что подготовить к уроку)'
+            ].filter(Boolean).join('\n');
+
+            try {
+                const resp = await fetch(CLOUD_API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        token: CLOUD_TOKEN,
+                        action: 'ai',
+                        systemPrompt: 'Ты опытный методист по русскому языку и литературе в школе Казахстана. Пиши конкретно, без воды, готово к уроку.',
+                        contents: [{ role: 'user', parts: [{ text: promptText }] }]
+                    })
+                });
+                const data = await resp.json();
+                if (!data || !data.ok || !data.text) throw new Error(data?.error || 'Пустой ответ ИИ');
+                const txt = data.text.trim();
+                const extractSec = (tag, nextTag) => {
+                    const re = nextTag
+                        ? new RegExp(`===${tag}===\\s*([\\s\\S]*?)(?====${nextTag}===|$)`, 'i')
+                        : new RegExp(`===${tag}===\\s*([\\s\\S]*)$`, 'i');
+                    const m = txt.match(re);
+                    return m ? m[1].trim() : '';
+                };
+                const goalsVal = extractSec('ЦЕЛИ', 'РАЗДАТКА');
+                const handVal = extractSec('РАЗДАТКА', 'ДЗ');
+                const hwVal = extractSec('ДЗ', 'ОБОРУДОВАНИЕ');
+                const eqVal = extractSec('ОБОРУДОВАНИЕ', null);
+
+                if (goalsVal && gEl) gEl.value = goalsVal;
+                if (handVal && hEl) hEl.value = handVal;
+                else if (!goalsVal && hEl) hEl.value = txt;
+                if (hwVal && hwEl) hwEl.value = hwVal;
+                if (eqVal && eEl) eEl.value = eqVal;
+                showToast('✨ Черновик урока готов — проверьте и сохраните');
+            } catch (err) {
+                showToast('Ошибка ИИ: ' + err.message);
+            } finally {
+                if (btn) btn.disabled = false;
+                if (lbl) lbl.textContent = 'Собрать черновик через ИИ';
+            }
+        }
+
+        // Чек-лист подготовки «На завтра» (следующий учебный день)
+        function renderTomorrowChecklist() {
+            const box = document.getElementById('tomorrow-prep-bar');
+            if (!box) return;
+            const now = new Date();
+            const nextDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            while (nextDate.getDay() === 0 || nextDate.getDay() === 6) {
+                nextDate.setDate(nextDate.getDate() + 1);
+            }
+            const nextDayId = nextDate.getDay();
+            const nextDateISO = toInputDateValue(nextDate);
+            const dayName = DAYS_CONFIG.find(d => d.id === nextDayId)?.name || 'Следующий день';
+
+            const lessons = state.lessons
+                .filter(l => Number(l.day) === nextDayId)
+                .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+
+            if (lessons.length === 0) {
+                box.innerHTML = '';
+                return;
+            }
+
+            let readyCnt = 0;
+            const pillsHtml = lessons.map(l => {
+                const mat = getLessonMaterials(nextDateISO, l.id);
+                const ktp = getLessonKtpInfo(l, nextDate);
+                const hasPres = Array.isArray(mat.presentations) && mat.presentations.some(p => (p.title || p.url || '').trim());
+                const hasHand = Boolean((mat.handouts || '').trim());
+                const hasHw = Boolean((mat.homework || '').trim());
+                const isReady = hasPres || hasHand || hasHw;
+                if (isReady) readyCnt++;
+                return `
+                    <button type="button" onclick="openMaterialsModal('${l.id}', '${nextDateISO}')" class="text-left px-3 py-2 rounded-xl border ${isReady ? 'border-emerald-500/35 bg-emerald-950/20 hover:bg-emerald-950/40' : 'border-zinc-800 bg-neutral-950 hover:border-amber-400/45'} transition flex items-center justify-between gap-2.5 min-w-[200px]">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-extrabold text-amber-300">${escapeHtml(l.className)}</span>
+                                <span class="text-[11px] text-zinc-400 tabular-nums">${l.start}</span>
+                                <span class="text-[10px] text-zinc-500 truncate">${escapeHtml(ktp.subjectName)}</span>
+                            </div>
+                            <div class="flex items-center gap-1 mt-1 text-[10px]">
+                                <span class="px-1.5 py-0.5 rounded ${hasPres ? 'bg-emerald-500/20 text-emerald-300 font-bold' : 'bg-neutral-900 text-zinc-600'}">Слайды</span>
+                                <span class="px-1.5 py-0.5 rounded ${hasHand ? 'bg-emerald-500/20 text-emerald-300 font-bold' : 'bg-neutral-900 text-zinc-600'}">Раздатка</span>
+                                <span class="px-1.5 py-0.5 rounded ${hasHw ? 'bg-emerald-500/20 text-emerald-300 font-bold' : 'bg-neutral-900 text-zinc-600'}">Д/З</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold ${isReady ? 'text-emerald-400' : 'text-zinc-600'}">${isReady ? '✓' : '+'}</span>
+                    </button>
+                `;
+            }).join('');
+
+            box.innerHTML = `
+                <div class="bg-neutral-900 border border-zinc-800 rounded-2xl px-4 py-3 flex flex-col gap-2.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2 text-xs">
+                            <span class="font-bold text-amber-400">📋 Подготовка на ${dayName.toLowerCase()} (${formatDateShort(nextDate)}):</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${readyCnt === lessons.length ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-400/15 text-amber-300'}">Готово ${readyCnt} из ${lessons.length}</span>
+                        </div>
+                        <span class="text-[11px] text-zinc-500">Нажмите на урок, чтобы добавить материалы или собрать черновик через ИИ</span>
+                    </div>
+                    <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+                        ${pillsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Локальная история откатов (IndexedDB) + индикатор localStorage
+        const SNAPSHOT_DB_NAME = 'teacher_portal_snapshots_v1';
+        const SNAPSHOT_STORE = 'snapshots';
+        const MAX_SNAPSHOTS = 10;
+
+        function openSnapshotDb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error('IndexedDB недоступен'));
+                const req = indexedDB.open(SNAPSHOT_DB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(SNAPSHOT_STORE)) {
+                        db.createObjectStore(SNAPSHOT_STORE, { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function pushAutoSnapshot(reason = 'Снимок') {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const db = await openSnapshotDb();
+                const snap = {
+                    id: Date.now(),
+                    createdAt: new Date().toLocaleString('ru-RU'),
+                    reason,
+                    sizeKb: Math.max(1, Math.round((raw.length * 2) / 1024)),
+                    payload: raw
+                };
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(SNAPSHOT_STORE, 'readwrite');
+                    const store = tx.objectStore(SNAPSHOT_STORE);
+                    store.put(snap);
+                    const allReq = store.getAllKeys();
+                    allReq.onsuccess = () => {
+                        const keys = (allReq.result || []).sort((a, b) => a - b);
+                        while (keys.length > MAX_SNAPSHOTS) {
+                            store.delete(keys.shift());
+                        }
+                    };
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (_) {}
+        }
+
+        async function listSnapshots() {
+            try {
+                const db = await openSnapshotDb();
+                return await new Promise((resolve, reject) => {
+                    const tx = db.transaction(SNAPSHOT_STORE, 'readonly');
+                    const req = tx.objectStore(SNAPSHOT_STORE).getAll();
+                    req.onsuccess = () => resolve((req.result || []).sort((a, b) => b.id - a.id));
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (_) {
+                return [];
+            }
+        }
+
+        async function restoreSnapshotById(snapId) {
+            const snaps = await listSnapshots();
+            const target = snaps.find(s => s.id === snapId);
+            if (!target) return;
+            if (!confirm(`Откатить портал к снимку от ${target.createdAt} (${target.reason})?`)) return;
+            localStorage.setItem(STORAGE_KEY, target.payload);
+            loadState();
+            saveState();
+            renderAll();
+            renderDriveRepository();
+            renderAiMemoryList();
+            renderAiSourcesList();
+            closeSnapshotsModal();
+            showToast('⏪ Версия успешно восстановлена');
+        }
+
+        async function undoLastSnapshot() {
+            const snaps = await listSnapshots();
+            if (!snaps.length) {
+                showToast('История откатов пока пуста');
+                return;
+            }
+            await restoreSnapshotById(snaps[0].id);
+        }
+
+        async function saveManualSnapshot() {
+            await pushAutoSnapshot('Ручной снимок');
+            await renderSnapshotsModalList();
+            showToast('Снимок сохранён в историю');
+        }
+
+        async function openSnapshotsModal() {
+            const modal = document.getElementById('snapshots-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            updateStorageMeter();
+            await renderSnapshotsModalList();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeSnapshotsModal() {
+            const modal = document.getElementById('snapshots-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        async function renderSnapshotsModalList() {
+            const box = document.getElementById('snapshots-list');
+            if (!box) return;
+            const snaps = await listSnapshots();
+            if (!snaps.length) {
+                box.innerHTML = `<div class="text-center py-8 text-zinc-500 text-xs">Снимков пока нет. Они создаются автоматически перед очисткой, импортом или загрузкой из облака.</div>`;
+                return;
+            }
+            box.innerHTML = snaps.map(s => `
+                <div class="bg-neutral-900 border border-zinc-800 rounded-xl p-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-white truncate">${escapeHtml(s.reason)}</div>
+                        <div class="text-[11px] text-zinc-400 mt-0.5">${escapeHtml(s.createdAt)} • ~${s.sizeKb} КБ</div>
+                    </div>
+                    <button type="button" onclick="restoreSnapshotById(${s.id})" class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 text-xs font-bold transition">Откатить</button>
+                </div>
+            `).join('');
+        }
+
+        function updateStorageMeter() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY) || '';
+                const kb = Math.max(1, Math.round((raw.length * 2) / 1024));
+                const pct = Math.min(100, Math.round((kb / 5120) * 100));
+                const meter = document.getElementById('cloud-storage-meter');
+                if (meter) {
+                    meter.textContent = `Память: ${kb} КБ / ~5 МБ (${pct}%)`;
+                    meter.style.color = pct >= 70 ? '#f87171' : '#94a3b8';
+                }
+                const snapInfo = document.getElementById('snapshots-storage-info');
+                if (snapInfo) {
+                    snapInfo.textContent = `Занято в localStorage: ${kb} КБ из ~5 120 КБ (${pct}%)`;
+                }
+            } catch (_) {}
+        }
+
+        function registerOfflineServiceWorker() {
+            if ('serviceWorker' in navigator && /^https?:/i.test(location.protocol)) {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            }
+        }
+
+        // ==========================================
         // 19. ИНИЦИАЛИЗАЦИЯ ПОРТАЛА ПРИ ЗАГРУЗКЕ
         // ==========================================
         window.onload = function () {
@@ -8114,6 +8996,8 @@
             renderAiSourcesList();
             renderAiCoachChat();
 
+            updateStorageMeter();
+            registerOfflineServiceWorker();
             if (typeof autoSyncFromCloudOnLoad === 'function') {
                 autoSyncFromCloudOnLoad(wasEmptyDevice);
             }
@@ -8255,6 +9139,8 @@
       <button type="button" onclick="document.getElementById('backup-json-file').click()" style="flex:1;background:#334155;color:#f8fafc;text-align:center;font-size:11px;padding:6px 6px;" title="Восстановить из .json">📂 Импорт</button>
       <input type="file" id="backup-json-file" accept=".json" style="display:none;" onchange="importFullBackupJson(this)">
     </div>
+    <button type="button" onclick="openSnapshotsModal()" style="background:#334155;color:#fbbf24;text-align:center;font-size:11px;padding:6px 8px;" title="История локальных снимков и откат (Ctrl+Z)">⏪ Откат / История версий</button>
+    <div id="cloud-storage-meter" style="font-size:10px;color:#94a3b8;text-align:center;">Память: ...</div>
     <div id="cloud-status">Готово</div>
   </div>
   <button id="cloud-toggle" onclick="document.getElementById('cloud-panel').classList.toggle('open')" style="position:relative;">☁️ Облако<span id="cloud-dirty-dot" title="Есть несохранённые в облако изменения" style="display:none;position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:999px;background:#fbbf24;border:2px solid #0f172a;"></span></button>
@@ -8321,9 +9207,149 @@
     return restored;
   }
 
-  async function cloudSave() {
+  let _pendingCloudConflict = null;
+
+  function mergePortalStateObjects(localObj, remoteObj) {
+    const merged = JSON.parse(JSON.stringify(remoteObj || {}));
+    const loc = localObj || {};
+
+    merged.journalRecords = merged.journalRecords || {};
+    Object.entries(loc.journalRecords || {}).forEach(([jKey, recMap]) => {
+      if (!merged.journalRecords[jKey]) {
+        merged.journalRecords[jKey] = JSON.parse(JSON.stringify(recMap));
+      } else {
+        Object.entries(recMap || {}).forEach(([stId, lRec]) => {
+          const rRec = merged.journalRecords[jKey][stId] || { status: 'present', grade: null, sorGrade: null, comment: '' };
+          merged.journalRecords[jKey][stId] = {
+            status: (lRec.status && lRec.status !== 'present') ? lRec.status : (rRec.status || 'present'),
+            grade: typeof lRec.grade === 'number' ? lRec.grade : (typeof rRec.grade === 'number' ? rRec.grade : null),
+            sorGrade: typeof lRec.sorGrade === 'number' ? lRec.sorGrade : (typeof rRec.sorGrade === 'number' ? rRec.sorGrade : null),
+            comment: (lRec.comment && lRec.comment.trim()) ? lRec.comment : (rRec.comment || '')
+          };
+        });
+      }
+    });
+
+    ['sorSochConfigs', 'lessonMaterials', 'lessonNotesByDate', 'completedByDate', 'ktpOffsets'].forEach(dictKey => {
+      merged[dictKey] = { ...(merged[dictKey] || {}), ...(loc[dictKey] || {}) };
+    });
+
+    ['driveFiles', 'aiReflections', 'aiSources'].forEach(arrKey => {
+      const byId = new Map();
+      (Array.isArray(merged[arrKey]) ? merged[arrKey] : []).forEach(it => { if (it && it.id) byId.set(it.id, it); });
+      (Array.isArray(loc[arrKey]) ? loc[arrKey] : []).forEach(it => { if (it && it.id) byId.set(it.id, it); });
+      merged[arrKey] = Array.from(byId.values());
+    });
+
+    if (Array.isArray(loc.lessons) && loc.lessons.length > 0) {
+      merged.lessons = deduplicateLessonsList([...loc.lessons, ...(Array.isArray(merged.lessons) ? merged.lessons : [])]);
+    }
+    if (loc.rosters && typeof loc.rosters === 'object') {
+      merged.rosters = { ...(merged.rosters || {}), ...loc.rosters };
+    }
+    return merged;
+  }
+
+  function openCloudConflictModal(remoteUpdated, localUpdated, remoteDump) {
+    _pendingCloudConflict = { remoteUpdated, localUpdated, remoteDump };
+    const det = document.getElementById('cloud-conflict-details');
+    if (det) {
+      const fmtTs = (v) => {
+        if (!v) return 'неизвестно';
+        const d = new Date(isNaN(Number(v)) ? v : Number(v));
+        return isNaN(d.getTime()) ? String(v) : d.toLocaleString('ru-RU');
+      };
+      det.innerHTML = `
+        <div>📱 <strong>Версия в облаке:</strong> <span class="text-emerald-400">${escapeHtml(fmtTs(remoteUpdated))}</span></div>
+        <div>💻 <strong>Ваша последняя синхронизация:</strong> <span class="text-amber-300">${escapeHtml(fmtTs(localUpdated))}</span></div>
+      `;
+    }
+    const modal = document.getElementById('cloud-conflict-modal');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+  }
+
+  function closeCloudConflictModal() {
+    const modal = document.getElementById('cloud-conflict-modal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+    _pendingCloudConflict = null;
+  }
+
+  async function resolveCloudConflict(action) {
+    const info = _pendingCloudConflict;
+    closeCloudConflictModal();
+    if (!info) return;
+
+    if (action === 'force_push') {
+      await cloudSave({ force: true });
+      return;
+    }
+
+    if (typeof pushAutoSnapshot === 'function') {
+      await pushAutoSnapshot('Перед разрешением конфликта с облаком');
+    }
+
+    if (action === 'pull') {
+      const count = applyCleanPortalDump(info.remoteDump);
+      if (count > 0) {
+        if (info.remoteUpdated) localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, String(info.remoteUpdated));
+        markCloudDirty(false);
+        setCloudStatus('Загружена версия из облака...');
+        setTimeout(() => location.reload(), 350);
+      }
+      return;
+    }
+
+    if (action === 'merge') {
+      try {
+        const localRaw = localStorage.getItem(STORAGE_KEY);
+        const localObj = localRaw ? JSON.parse(localRaw) : {};
+        const remoteObj = (info.remoteDump && info.remoteDump[STORAGE_KEY]) ? JSON.parse(info.remoteDump[STORAGE_KEY]) : {};
+        const mergedObj = mergePortalStateObjects(localObj, remoteObj);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedObj));
+        loadState();
+        renderAll();
+        await cloudSave({ force: true });
+        showToast('🔀 Данные объединены и сохранены в облако');
+      } catch (err) {
+        setCloudStatus('Ошибка объединения: ' + err.message);
+      }
+    }
+  }
+
+  async function cloudSave(opts = {}) {
+    if (!navigator.onLine) {
+      setCloudStatus('Офлайн — отправлю при появлении сети');
+      return;
+    }
     setCloudStatus('Сохранение...');
     try {
+      if (!opts.force) {
+        const localUpdated = localStorage.getItem(PORTAL_CLOUD_UPDATED_KEY) || '';
+        if (localUpdated) {
+          try {
+            const checkUrl = `${CLOUD_API_URL}?action=load&token=${encodeURIComponent(CLOUD_TOKEN)}`;
+            const checkRes = await fetchWithTimeout(checkUrl, {}, 6500);
+            const checkJson = await checkRes.json();
+            if (checkJson && checkJson.ok && checkJson.updatedAt && checkJson.data) {
+              const remoteUpdated = String(checkJson.updatedAt);
+              if (remoteUpdated > localUpdated) {
+                const remoteDump = JSON.parse(checkJson.data);
+                setCloudStatus('Конфликт версий — выберите действие');
+                openCloudConflictModal(remoteUpdated, localUpdated, remoteDump);
+                return;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
       const dump = buildCleanPortalDump();
       const res = await fetchWithTimeout(CLOUD_API_URL, {
         method: 'POST',
@@ -8339,6 +9365,39 @@
     }
   }
 
+  function cloudSaveBeaconFallback() {
+    if (!isCloudDirty || !isCloudAutosaveEnabled() || !navigator.onLine) return;
+    try {
+      if (typeof _saveStateTimer !== 'undefined' && _saveStateTimer) saveState();
+      const dump = buildCleanPortalDump();
+      const bodyStr = JSON.stringify({ token: CLOUD_TOKEN, payload: JSON.stringify(dump) });
+      if (navigator.sendBeacon) {
+        const blob = new Blob([bodyStr], { type: 'text/plain;charset=UTF-8' });
+        navigator.sendBeacon(CLOUD_API_URL, blob);
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && isCloudDirty && isCloudAutosaveEnabled()) {
+      cloudSaveBeaconFallback();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (isCloudDirty && isCloudAutosaveEnabled()) {
+      cloudSaveBeaconFallback();
+    }
+  });
+  window.addEventListener('online', () => {
+    setCloudStatus('Сеть восстановлена');
+    if (isCloudDirty && isCloudAutosaveEnabled()) {
+      runCloudAutosaveTick();
+    }
+  });
+  window.addEventListener('offline', () => {
+    setCloudStatus('Офлайн-режим (данные сохраняются локально)');
+  });
+
   async function cloudLoad() {
     setCloudStatus('Загрузка...');
     try {
@@ -8349,6 +9408,9 @@
       if (!json.data) {
         setCloudStatus('В облаке пока пусто');
         return;
+      }
+      if (typeof pushAutoSnapshot === 'function') {
+        await pushAutoSnapshot('Перед загрузкой из облака');
       }
       const dump = JSON.parse(json.data);
       if (dump && dump[STORAGE_KEY]) {
@@ -8485,7 +9547,7 @@
     }
   }, CLOUD_AUTOSAVE_INTERVAL_MS);
 
-  function exportFullBackupJson() {
+  function exportCloudRawBackupJson() {
     const dump = buildCleanPortalDump();
     const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
