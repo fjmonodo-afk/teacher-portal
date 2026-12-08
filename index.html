@@ -2231,6 +2231,7 @@
             ktpOffsets: {},
             notesMigratedToDate: false,
             completedMigratedToDate: false,
+            sorGradesMigrated: false,
             onlyToday: false,
             journalTab: 'lesson',
             reportsQuarter: 2,
@@ -2298,6 +2299,7 @@
                     state.ktpOffsets = parsed.ktpOffsets || {};
                     state.notesMigratedToDate = Boolean(parsed.notesMigratedToDate);
                     state.completedMigratedToDate = Boolean(parsed.completedMigratedToDate);
+                    state.sorGradesMigrated = Boolean(parsed.sorGradesMigrated);
                     state.bellEnabled = Boolean(parsed.bellEnabled);
                     state.driveFiles = Array.isArray(parsed.driveFiles) && parsed.driveFiles.length > 0
                         ? parsed.driveFiles
@@ -2372,6 +2374,55 @@
                 state.completedMigratedToDate = true;
                 if (migratedComp) saveState();
             }
+
+            // Автоматический перенос старых оценок СОР/СОЧ из поля ФО (r.grade) в отдельное поле (r.sorGrade)
+            let migratedSorAny = false;
+            const lessonByIdMig = {};
+            state.lessons.forEach(l => { lessonByIdMig[l.id] = l; });
+            Object.entries(state.journalRecords || {}).forEach(([jKey, recMap]) => {
+                if (!recMap || typeof recMap !== 'object') return;
+                const [dateISO, lessonId] = jKey.split('__');
+                const lesson = lessonByIdMig[lessonId];
+                let topic = '';
+                if (lesson && dateISO) {
+                    const [yy, mm, dd] = dateISO.split('-').map(Number);
+                    if (yy && mm && dd) {
+                        const ktp = getLessonKtpInfo(lesson, new Date(yy, mm - 1, dd));
+                        topic = ktp.ktpEntry ? ktp.ktpEntry.topic : '';
+                    }
+                }
+                const cfg = state.sorSochConfigs[jKey];
+                const isSorTopic = /(^|[^А-Яа-яЁёA-Za-z])(СОР|СОЧ)([^А-Яа-яЁёA-Za-z]|$)/i.test(topic);
+                const vals = Object.values(recMap);
+                const hasOverTen = vals.some(r => r && typeof r.grade === 'number' && r.grade > 10);
+                const hasAnySorGrade = vals.some(r => r && typeof r.sorGrade === 'number');
+                const isSorLesson = Boolean((cfg && cfg.enabled) || isSorTopic || hasOverTen);
+
+                if (isSorLesson) {
+                    let maxMoved = 0;
+                    Object.values(recMap).forEach(r => {
+                        if (!r || typeof r.grade !== 'number') return;
+                        // Переносим, если оценка > 10 (точно СОР/СОЧ) ИЛИ это дата СОР/СОЧ из старой версии, где sorGrade ещё пустой
+                        if (r.grade > 10 || (!hasAnySorGrade && typeof r.sorGrade !== 'number')) {
+                            r.sorGrade = r.grade;
+                            if (r.grade > maxMoved) maxMoved = r.grade;
+                            r.grade = null;
+                            migratedSorAny = true;
+                        }
+                    });
+                    if (migratedSorAny && (!cfg || !cfg.enabled || (maxMoved > (cfg.maxScore || 0)))) {
+                        const prevMax = (cfg && cfg.maxScore) ? cfg.maxScore : (/СОЧ/i.test(topic) ? 20 : 15);
+                        state.sorSochConfigs[jKey] = {
+                            enabled: true,
+                            maxScore: Math.max(prevMax, maxMoved)
+                        };
+                    }
+                }
+            });
+            if (migratedSorAny || !state.sorGradesMigrated) {
+                state.sorGradesMigrated = true;
+                if (migratedSorAny) saveState();
+            }
         }
 
         let _saveStateTimer = null;
@@ -2392,6 +2443,7 @@
                 ktpOffsets: state.ktpOffsets,
                 notesMigratedToDate: state.notesMigratedToDate,
                 completedMigratedToDate: state.completedMigratedToDate,
+                sorGradesMigrated: state.sorGradesMigrated,
                 bellEnabled: state.bellEnabled,
                 driveFiles: state.driveFiles,
                 aiReflections: state.aiReflections,
@@ -6748,9 +6800,9 @@
                 }
             });
 
-            const foPct = foCnt > 0 ? (foSum / (foCnt * 10)) * 100 : null;
-            const sorPct = sorMax > 0 ? (sorEarned / sorMax) * 100 : null;
-            const sochPct = sochMax > 0 ? (sochEarned / sochMax) * 100 : null;
+            const foPct = foCnt > 0 ? Math.min(100, (foSum / (foCnt * 10)) * 100) : null;
+            const sorPct = sorMax > 0 ? Math.min(100, (sorEarned / sorMax) * 100) : null;
+            const sochPct = sochMax > 0 ? Math.min(100, (sochEarned / sochMax) * 100) : null;
 
             let weightedSum = 0, weightTotal = 0;
             if (foPct !== null) { weightedSum += foPct * 0.25; weightTotal += 0.25; }
