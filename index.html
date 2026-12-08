@@ -338,6 +338,10 @@
                             <i data-lucide="file-text" class="w-4 h-4 text-zinc-400"></i>
                             <span>Экспорт недели с КТП (.txt)</span>
                         </button>
+                        <button onclick="copyWeeklyHomeworkDigest(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-amber-300 hover:bg-neutral-800 flex items-center gap-2.5">
+                            <i data-lucide="book-copy" class="w-4 h-4 text-amber-400"></i>
+                            <span>Сводка Д/З на неделю (в чат)</span>
+                        </button>
                         <button onclick="window.print(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-zinc-200 hover:bg-neutral-800 flex items-center gap-2.5">
                             <i data-lucide="printer" class="w-4 h-4 text-zinc-400"></i>
                             <span>Печать расписания</span>
@@ -627,8 +631,15 @@
                     <i data-lucide="table-2" class="w-4 h-4"></i>
                     <span>Отчёт качества</span>
                 </button>
+                <button type="button" onclick="downloadHomeschoolLogDoc()" class="px-3.5 py-2 rounded-xl bg-orange-500/20 hover:bg-orange-500 text-orange-300 hover:text-neutral-950 border border-orange-500/35 text-xs font-bold inline-flex items-center gap-1.5 transition" title="Скачать табель проведённых уроков надомного обучения (5В) за четверть в Word">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                    <span>Табель 5В (.doc)</span>
+                </button>
             </div>
         </div>
+
+        <!-- Автоматический монитор «Зона риска» (низкие баллы, пропуски, без оценок) -->
+        <div id="risk-monitor-container" class="no-print"></div>
 
         <!-- Контейнер карточек по каждому классу -->
         <div id="grades-classes-container" class="space-y-5"></div>
@@ -1211,6 +1222,10 @@
                         Очистить материалы
                     </button>
                     <div class="flex items-center gap-2 flex-wrap justify-end">
+                        <button type="button" onclick="downloadLessonKspDoc()" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 transition inline-flex items-center gap-1.5" title="Выгрузить заполненный КСП (краткосрочный план урока) в Word (.doc)">
+                            <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                            <span>КСП (.doc)</span>
+                        </button>
                         <button type="button" id="mat-copy-parallel-btn" onclick="copyMaterialsToParallel()" class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-400/35 transition inline-flex items-center gap-1.5">
                             <i data-lucide="copy-plus" class="w-3.5 h-3.5"></i>
                             <span id="mat-copy-parallel-label">В параллель</span>
@@ -2212,6 +2227,7 @@
             lessonMaterials: {},
             lessonNotesByDate: {},
             completedByDate: {},
+            edumarkSyncedByDate: {},
             ktpOffsets: {},
             notesMigratedToDate: false,
             completedMigratedToDate: false,
@@ -2278,6 +2294,7 @@
                     state.lessonMaterials = parsed.lessonMaterials || {};
                     state.lessonNotesByDate = parsed.lessonNotesByDate || {};
                     state.completedByDate = parsed.completedByDate || {};
+                    state.edumarkSyncedByDate = parsed.edumarkSyncedByDate || {};
                     state.ktpOffsets = parsed.ktpOffsets || {};
                     state.notesMigratedToDate = Boolean(parsed.notesMigratedToDate);
                     state.completedMigratedToDate = Boolean(parsed.completedMigratedToDate);
@@ -2371,6 +2388,7 @@
                 lessonMaterials: state.lessonMaterials,
                 lessonNotesByDate: state.lessonNotesByDate,
                 completedByDate: state.completedByDate,
+                edumarkSyncedByDate: state.edumarkSyncedByDate,
                 ktpOffsets: state.ktpOffsets,
                 notesMigratedToDate: state.notesMigratedToDate,
                 completedMigratedToDate: state.completedMigratedToDate,
@@ -2840,9 +2858,11 @@
                                 ` : ''}
 
                                 ${jStats.hasData ? `
-                                    <div class="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/35 text-[11px] text-amber-200 font-semibold flex items-center justify-between">
-                                        <span>Оценок: ${jStats.gradedCount}${jStats.avgGrade ? ` (ср. ${jStats.avgGrade}${jStats.maxScoreLabel})` : ''}</span>
-                                        <span>${jStats.absentCount > 0 ? `Н: ${jStats.absentCount}` : 'Все на месте'}</span>
+                                    <div class="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/35 text-[11px] text-amber-200 font-semibold flex items-center justify-between gap-1.5 flex-wrap">
+                                        <span>Оценок: ${jStats.gradedCount}${jStats.avgGrade ? ` (ср. ${jStats.avgGrade}${jStats.maxScoreLabel})` : ''} • ${jStats.absentCount > 0 ? `Н: ${jStats.absentCount}` : 'Все'}</span>
+                                        <button type="button" onclick="toggleEdumarkSynced('${lesson.id}', '${dateISO}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold transition ${isEdumarkSyncedForDate(lesson.id, dateISO) ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40' : 'bg-neutral-950/80 text-sky-300 border border-sky-500/35 hover:bg-sky-600 hover:text-white'}" title="Отметить, что оценки перенесены в Edumark">
+                                            ${isEdumarkSyncedForDate(lesson.id, dateISO) ? '✓ Edumark' : 'Edumark?'}
+                                        </button>
                                     </div>
                                 ` : ''}
 
@@ -3644,6 +3664,7 @@
             state.lessonMaterials = {};
             state.lessonNotesByDate = {};
             state.completedByDate = {};
+            state.edumarkSyncedByDate = {};
             state.ktpOffsets = {};
             state.driveFiles = JSON.parse(JSON.stringify(DEFAULT_DRIVE_FILES));
             state.aiReflections = [];
@@ -4126,7 +4147,12 @@
             }
             state.journalRecords[key][studentId].status = status;
             if (status === 'absent') {
-                state.journalRecords[key][studentId].grade = null;
+                const attCfg = getLessonSorConfig(key, ctx.ktpTopic);
+                if (attCfg.enabled) {
+                    state.journalRecords[key][studentId].sorGrade = null;
+                } else {
+                    state.journalRecords[key][studentId].grade = null;
+                }
             }
             saveState();
             renderJournalModalContent();
@@ -4338,15 +4364,16 @@
             ];
 
             students.forEach((st, idx) => {
-                const r = recMap[st.id] || { status: 'present', grade: null, comment: '' };
+                const r = recMap[st.id] || { status: 'present', grade: null, sorGrade: null, comment: '' };
                 const statusText = r.status === 'absent' ? 'Н (отсутствует)' : (r.status === 'late' ? 'Опоздал' : 'Присутствует');
+                const activeGrade = sorCfg.enabled ? r.sorGrade : r.grade;
                 let gradeText = '—';
-                if (typeof r.grade === 'number') {
+                if (typeof activeGrade === 'number') {
                     if (sorCfg.enabled) {
-                        const pct = Math.round((r.grade / sorCfg.maxScore) * 100);
-                        gradeText = `${r.grade} / ${sorCfg.maxScore} (${pct}%)`;
+                        const pct = Math.round((activeGrade / (sorCfg.maxScore || 20)) * 100);
+                        gradeText = `${activeGrade} / ${sorCfg.maxScore} (${pct}%)`;
                     } else {
-                        gradeText = `${r.grade} баллов`;
+                        gradeText = `${activeGrade} баллов`;
                     }
                 }
                 const commText = r.comment ? ` [${r.comment}]` : '';
@@ -4624,7 +4651,8 @@
             const lowVal = String(tokenVal).trim().toLowerCase();
             if (lowVal === 'н' || lowVal === 'отс' || lowVal === 'absent' || lowVal === 'н/б') {
                 state.journalRecords[jKey][student.id].status = 'absent';
-                state.journalRecords[jKey][student.id].grade = null;
+                if (isSor) state.journalRecords[jKey][student.id].sorGrade = null;
+                else state.journalRecords[jKey][student.id].grade = null;
                 return { matched: true, summary: `${student.name}: Н` };
             }
             if (lowVal === 'оп' || lowVal === 'оп.' || lowVal === 'опозд' || lowVal === 'late') {
@@ -6121,7 +6149,7 @@
             const input = document.getElementById('ai-coach-input');
             if (!input) return;
             const text = input.value.trim();
-            if (!text) return;
+            if (!text && (!aiPendingAttachments || aiPendingAttachments.length === 0)) return;
             input.value = '';
             sendMessageToAiCoach(text);
         }
@@ -6324,15 +6352,16 @@
             const cfg = getLessonSorConfig(key, ktpTopic);
             let total = 0, qualityCnt = 0, passCnt = 0;
             Object.values(recMap).forEach(r => {
-                if (typeof r.grade !== 'number') return;
+                const val = cfg.enabled ? r.sorGrade : r.grade;
+                if (typeof val !== 'number') return;
                 total++;
                 if (cfg.enabled) {
-                    const pct = (r.grade / (cfg.maxScore || 20)) * 100;
+                    const pct = (val / (cfg.maxScore || 20)) * 100;
                     if (pct >= 65) qualityCnt++;
                     if (pct >= 40) passCnt++;
                 } else {
-                    if (r.grade >= 8) qualityCnt++;
-                    if (r.grade >= 5) passCnt++;
+                    if (val >= 8) qualityCnt++;
+                    if (val >= 5) passCnt++;
                 }
             });
             if (!total) return null;
@@ -6365,7 +6394,8 @@
                 showToast('Нет присутствующих учеников');
                 return;
             }
-            const ungraded = present.filter(s => typeof recMap[s.id]?.grade !== 'number');
+            const pickCfg = getLessonSorConfig(key, ctx.ktpTopic);
+            const ungraded = present.filter(s => typeof (pickCfg.enabled ? recMap[s.id]?.sorGrade : recMap[s.id]?.grade) !== 'number');
             const pool = ungraded.length ? ungraded : present;
             const chosen = pool[Math.floor(Math.random() * pool.length)];
 
@@ -6431,12 +6461,13 @@
             ];
 
             students.forEach((st, idx) => {
-                const r = recMap[st.id] || { status: 'present', grade: null, comment: '' };
+                const r = recMap[st.id] || { status: 'present', grade: null, sorGrade: null, comment: '' };
                 const stText = r.status === 'absent' ? 'Н' : (r.status === 'late' ? 'Оп.' : '+');
-                const gradeStr = typeof r.grade === 'number' ? String(r.grade) : '';
+                const activeVal = cfg.enabled ? r.sorGrade : r.grade;
+                const gradeStr = typeof activeVal === 'number' ? String(activeVal) : '';
                 if (cfg.enabled) {
-                    const pct = typeof r.grade === 'number' ? Math.round((r.grade / cfg.maxScore) * 100) : '';
-                    const lvl = typeof r.grade === 'number' ? getAchievementLevel(pct).label : '';
+                    const pct = typeof activeVal === 'number' ? Math.round((activeVal / (cfg.maxScore || 20)) * 100) : '';
+                    const lvl = typeof activeVal === 'number' ? getAchievementLevel(pct).label : '';
                     rows.push([idx + 1, st.name, stText, gradeStr, pct === '' ? '' : `${pct}%`, lvl, r.comment || ''].join('\t'));
                 } else {
                     rows.push([idx + 1, st.name, stText, gradeStr, r.comment || ''].join('\t'));
@@ -6818,8 +6849,9 @@
                 const vals = entries.map(en => {
                     const r = en.recMap[st.id];
                     if (!r) return '';
-                    if (r.status === 'absent') return 'Н';
-                    return typeof r.grade === 'number' ? String(r.grade) : '';
+                    if (en.kind === 'FO' && r.status === 'absent') return 'Н';
+                    const gVal = en.kind === 'FO' ? r.grade : r.sorGrade;
+                    return typeof gVal === 'number' ? String(gVal) : '';
                 });
                 rows.push([idx + 1, st.name, ...vals, calc.absences, calc.foAvg, calc.sorText, calc.sochText, calc.finalPct !== null ? `${calc.finalPct}%` : '', calc.mark].join('\t'));
             });
@@ -6858,8 +6890,9 @@
                     topic,
                     status: r.status,
                     grade: r.grade,
-                    maxScore: cfg.enabled ? cfg.maxScore : 10,
-                    isSor: cfg.enabled,
+                    sorGrade: r.sorGrade,
+                    maxScore: cfg.maxScore || 20,
+                    isSor: cfg.enabled || typeof r.sorGrade === 'number',
                     comment: r.comment || ''
                 });
             });
@@ -6889,8 +6922,18 @@
                     <div class="bg-neutral-950 border border-zinc-800 rounded-xl p-3 space-y-1">
                         <div class="flex items-center justify-between gap-2 text-xs">
                             <span class="font-bold text-amber-300">${rec.dateDisplay} • ${escapeHtml(rec.subject)}</span>
-                            <span class="font-extrabold ${rec.status === 'absent' ? 'text-red-400' : 'text-emerald-300'}">
-                                ${rec.status === 'absent' ? 'Отсутствовал (Н)' : (typeof rec.grade === 'number' ? (rec.isSor ? `${rec.grade} / ${rec.maxScore}` : `ФО: ${rec.grade}`) : (rec.status === 'late' ? 'Опоздал' : 'Был'))}
+                            <span class="font-extrabold flex items-center gap-1.5 flex-wrap justify-end ${rec.status === 'absent' ? 'text-red-400' : 'text-emerald-300'}">
+                                ${(() => {
+                                    const badges = [];
+                                    if (rec.status === 'absent') badges.push('<span class="text-red-400">Отсутствовал (Н)</span>');
+                                    else if (rec.status === 'late') badges.push('<span class="text-orange-400">Опоздал</span>');
+                                    if (typeof rec.grade === 'number') badges.push(`<span class="text-amber-300">ФО: ${rec.grade}/10</span>`);
+                                    if (typeof rec.sorGrade === 'number') {
+                                        const sp = Math.round((rec.sorGrade / (rec.maxScore || 20)) * 100);
+                                        badges.push(`<span class="px-1.5 py-0.5 rounded bg-red-600/25 border border-red-500/35 text-red-200">СОР/СОЧ: ${rec.sorGrade}/${rec.maxScore} (${sp}%)</span>`);
+                                    }
+                                    return badges.length ? badges.join(' ') : '<span class="text-zinc-400">Был</span>';
+                                })()}
                             </span>
                         </div>
                         <div class="text-xs text-zinc-300">${escapeHtml(rec.topic)}</div>
@@ -6898,7 +6941,14 @@
                     </div>
                 `).join('')}</div>`;
 
-            body.innerHTML = summaryStats + listHtml;
+            window._activeStudentCardData = { className, studentName: st.name, absentCnt, lateCnt, records };
+            const parentBtnBar = `
+                <div class="flex items-center justify-between gap-2 flex-wrap bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3">
+                    <span class="text-xs text-emerald-200">Готовая вежливая сводка для классного руководителя или родителя</span>
+                    <button type="button" onclick="copyParentSummaryForStudent()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">📱 Скопировать для WhatsApp</button>
+                </div>
+            `;
+            body.innerHTML = summaryStats + parentBtnBar + listHtml;
             const modal = document.getElementById('student-card-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -7088,12 +7138,13 @@
             Object.entries(recMap).forEach(([stId, r]) => {
                 const sName = nameById[stId] || 'Ученик';
                 if (r.status === 'absent') absentNames.push(sName);
-                if (typeof r.grade === 'number') {
+                const valForCtx = cfg.enabled ? r.sorGrade : r.grade;
+                if (typeof valForCtx === 'number') {
                     const isLow = cfg.enabled
-                        ? (r.grade / (cfg.maxScore || 20)) < 0.5
-                        : r.grade <= 4;
+                        ? (valForCtx / (cfg.maxScore || 20)) < 0.5
+                        : valForCtx <= 4;
                     if (isLow) {
-                        lowScorers.push(`${sName} (${r.grade}${cfg.enabled ? '/' + cfg.maxScore : ''})`);
+                        lowScorers.push(`${sName} (${valForCtx}${cfg.enabled ? '/' + cfg.maxScore : ''})`);
                     }
                 }
                 if (r.comment && r.comment.trim()) {
@@ -7196,6 +7247,7 @@
         }
 
         function renderGradesAndReportsSection() {
+            if (typeof renderRiskMonitor === 'function') renderRiskMonitor();
             const container = document.getElementById('grades-classes-container');
             if (!container) return;
 
@@ -7433,17 +7485,18 @@
                 };
             });
 
-            const avgQuality = tableRows.length > 0
-                ? (tableRows.reduce((s, r) => s + r.qualityPct, 0) / tableRows.length).toFixed(2)
+            const gradedRows = tableRows.filter(r => r.hasRealGrades);
+            const avgQuality = gradedRows.length > 0
+                ? (gradedRows.reduce((s, r) => s + r.qualityPct, 0) / gradedRows.length).toFixed(2)
                 : '0.00';
-            const avgPass = tableRows.length > 0
-                ? (tableRows.reduce((s, r) => s + r.passPct, 0) / tableRows.length).toFixed(2)
+            const avgPass = gradedRows.length > 0
+                ? (gradedRows.reduce((s, r) => s + r.passPct, 0) / gradedRows.length).toFixed(2)
                 : '0.00';
 
-            const sumWritten = tableRows.reduce((s, r) => s + r.written, 0) || 1;
-            const highShare = ((tableRows.reduce((s, r) => s + r.high, 0) / sumWritten) * 100).toFixed(2);
-            const midShare = ((tableRows.reduce((s, r) => s + r.mid, 0) / sumWritten) * 100).toFixed(2);
-            const lowShare = ((tableRows.reduce((s, r) => s + r.low, 0) / sumWritten) * 100).toFixed(2);
+            const sumWritten = gradedRows.reduce((s, r) => s + r.written, 0);
+            const highShare = sumWritten > 0 ? ((gradedRows.reduce((s, r) => s + r.high, 0) / sumWritten) * 100).toFixed(2) : '0.00';
+            const midShare = sumWritten > 0 ? ((gradedRows.reduce((s, r) => s + r.mid, 0) / sumWritten) * 100).toFixed(2) : '0.00';
+            const lowShare = sumWritten > 0 ? ((gradedRows.reduce((s, r) => s + r.low, 0) / sumWritten) * 100).toFixed(2) : '0.00';
 
             currentSorReportState = { className, subjectName, qNum, studentsCount: students.length };
 
@@ -8288,6 +8341,7 @@
                     lessonMaterials: state.lessonMaterials,
                     lessonNotesByDate: state.lessonNotesByDate,
                     completedByDate: state.completedByDate,
+                    edumarkSyncedByDate: state.edumarkSyncedByDate,
                     ktpOffsets: state.ktpOffsets,
                     driveFiles: state.driveFiles,
                     aiReflections: state.aiReflections,
@@ -8327,6 +8381,7 @@
                     if (d.lessonMaterials) state.lessonMaterials = d.lessonMaterials;
                     if (d.lessonNotesByDate) state.lessonNotesByDate = d.lessonNotesByDate;
                     if (d.completedByDate) state.completedByDate = d.completedByDate;
+                    if (d.edumarkSyncedByDate) state.edumarkSyncedByDate = d.edumarkSyncedByDate;
                     if (d.ktpOffsets) state.ktpOffsets = d.ktpOffsets;
                     if (Array.isArray(d.driveFiles)) state.driveFiles = d.driveFiles;
                     if (Array.isArray(d.aiReflections)) state.aiReflections = d.aiReflections;
@@ -8479,7 +8534,8 @@
                 return typeof val === 'number' ? String(val) : '';
             });
             copyTextSafe(colLines.join('\n'));
-            showToast(`📋 Столбец оценок (${cfg.enabled ? 'СОР/СОЧ' : 'ФО'}, ${students.length} строк) скопирован для Edumark`);
+            setEdumarkSyncedForDate(ctx.lessonId, ctx.dateISO, true);
+            showToast(`📋 Столбец (${cfg.enabled ? 'СОР/СОЧ' : 'ФО'}) скопирован — урок отмечен как ✓ Edumark`);
         }
 
         // Клавиатурная навигация в журнале + Ctrl+Z (Undo)
@@ -8726,7 +8782,7 @@
             const classMem = (state.aiReflections || [])
                 .filter(r => r.className === ctx.className)
                 .slice(0, 3)
-                .map(r => `[${r.dateDisplay}] ${r.summary}`)
+                .map(r => `[${r.date || r.dateDisplay || ''}] ${r.summary}`)
                 .join(' | ');
 
             const promptText = [
@@ -9148,6 +9204,406 @@
         }
 
         // ==========================================
+        // 18.12. V11: АВТОМАТИЗАЦИЯ — ЗОНА РИСКА, СООБЩЕНИЕ РОДИТЕЛЮ (WHATSAPP) И СВОДКА Д/З НА НЕДЕЛЮ
+        // ==========================================
+        function copyParentSummaryForStudent() {
+            const d = window._activeStudentCardData;
+            if (!d) return;
+            const foVals = d.records.filter(r => typeof r.grade === 'number').map(r => r.grade);
+            const foAvg = foVals.length ? (foVals.reduce((a, b) => a + b, 0) / foVals.length).toFixed(1) : null;
+            const sorList = d.records
+                .filter(r => typeof r.sorGrade === 'number')
+                .slice(0, 5)
+                .map(r => `• ${r.dateDisplay} (${r.subject}): ${r.sorGrade}/${r.maxScore} (${Math.round((r.sorGrade / (r.maxScore || 20)) * 100)}%)`);
+            const recentComments = d.records
+                .filter(r => r.comment && r.comment.trim())
+                .slice(0, 4)
+                .map(r => `• ${r.dateDisplay}: ${r.comment.trim()}`);
+
+            const lines = [
+                `Здравствуйте! Краткая сводка по успеваемости (${d.className}, ${d.studentName}):`,
+                foAvg ? `• Средний балл ФО: ${foAvg} из 10 (${foVals.length} оц.)` : `• Оценок ФО пока нет`,
+                `• Пропусков (Н): ${d.absentCnt}${d.lateCnt ? `, опозданий: ${d.lateCnt}` : ''}`
+            ];
+            if (sorList.length) {
+                lines.push('• Результаты СОР/СОЧ:');
+                lines.push(...sorList);
+            }
+            if (recentComments.length) {
+                lines.push('• Заметки с уроков:');
+                lines.push(...recentComments);
+            }
+            lines.push('С уважением, Хомин Р.В.');
+            copyTextSafe(lines.join('\n'));
+            showToast('📱 Сводка для родителя скопирована в буфер');
+        }
+
+        function copyWeeklyHomeworkDigest() {
+            const mon = state.selectedMonday;
+            const fri = getDateForDayOfWeek(mon, 5);
+            const byClass = {};
+
+            DAYS_CONFIG.forEach(day => {
+                const dDate = getDateForDayOfWeek(mon, day.id);
+                const dateISO = toInputDateValue(dDate);
+                state.lessons
+                    .filter(l => Number(l.day) === day.id)
+                    .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start))
+                    .forEach(l => {
+                        const mat = getLessonMaterials(dateISO, l.id);
+                        if (!mat.homework || !mat.homework.trim()) return;
+                        const ktp = getLessonKtpInfo(l, dDate);
+                        if (!byClass[l.className]) byClass[l.className] = [];
+                        byClass[l.className].push(`• ${day.short} (${formatDateShort(dDate)}, ${ktp.subjectName}): ${mat.homework.trim()}`);
+                    });
+            });
+
+            const classes = Object.keys(byClass);
+            if (!classes.length) {
+                showToast('На этой неделе пока не заполнено ни одного Д/З');
+                return;
+            }
+            const out = [`📚 Домашние задания на неделю (${formatDateShort(mon)} — ${formatDateShort(fri)}):`, ''];
+            classes.forEach(cls => {
+                out.push(`【${cls} класс】`);
+                out.push(...byClass[cls]);
+                out.push('');
+            });
+            copyTextSafe(out.join('\n').trim());
+            showToast(`📚 Сводка Д/З (${classes.length} кл.) скопирована для чатов`);
+        }
+
+        function renderRiskMonitor() {
+            const box = document.getElementById('risk-monitor-container');
+            if (!box) return;
+            const qNum = state.reportsQuarter || 2;
+            const subjFilter = document.getElementById('reports-subject-filter')?.value || 'ALL';
+            const classes = ['7Б', '6В', '6Г', '5В'];
+
+            const lowRisk = [];
+            const highAbsences = [];
+            const ungradedAlert = [];
+
+            classes.forEach(cls => {
+                const students = state.rosters[cls] || [];
+                const subjects = cls === '5В'
+                    ? ['Русский язык', 'Чтение и развитие речи']
+                    : ['Русский язык', 'Русская литература'];
+                const activeSubjs = subjFilter === 'ALL' ? subjects : subjects.filter(s => s === subjFilter);
+
+                activeSubjs.forEach(subj => {
+                    const entries = computeQuarterEntries(cls, qNum, subj);
+                    if (!entries.length) return;
+                    const foEntriesCount = entries.filter(e => e.kind === 'FO').length;
+                    students.forEach(st => {
+                        const calc = calcStudentQuarterGrade(st.id, entries);
+                        if (calc.finalPct !== null && calc.finalPct < 50) {
+                            lowRisk.push({ cls, subj, stId: st.id, name: st.name, pct: calc.finalPct, mark: calc.mark });
+                        } else if (calc.foAvg !== '—' && parseFloat(calc.foAvg) < 5) {
+                            lowRisk.push({ cls, subj, stId: st.id, name: st.name, pct: Math.round(parseFloat(calc.foAvg) * 10), mark: 'ФО<' + 5 });
+                        }
+                        if (calc.absences >= 3) {
+                            highAbsences.push({ cls, subj, stId: st.id, name: st.name, absences: calc.absences });
+                        }
+                        if (foEntriesCount >= 3 && calc.foAvg === '—' && calc.absences < foEntriesCount) {
+                            ungradedAlert.push({ cls, subj, stId: st.id, name: st.name });
+                        }
+                    });
+                });
+            });
+
+            window._lastRiskSnapshot = { qNum, lowRisk, highAbsences, ungradedAlert };
+
+            if (!lowRisk.length && !highAbsences.length && !ungradedAlert.length) {
+                box.innerHTML = '';
+                return;
+            }
+
+            box.innerHTML = `
+                <div class="bg-neutral-900 border border-red-500/35 rounded-2xl p-4 space-y-3 shadow-md">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-lg bg-red-600/20 text-red-300 border border-red-500/35 text-xs font-extrabold">⚠️ Зона внимания (${qNum} четв.)</span>
+                            <span class="text-xs text-zinc-400">Автоматический мониторинг по журналу</span>
+                        </div>
+                        <button type="button" onclick="copyRiskMonitorReport()" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 text-xs font-bold transition">📋 Скопировать сводку</button>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                        <div class="bg-neutral-950 border border-red-500/25 rounded-xl p-3 space-y-1.5">
+                            <div class="font-bold text-red-300">📉 Низкий результат (${lowRisk.length})</div>
+                            ${lowRisk.length ? lowRisk.slice(0, 6).map(x => `
+                                <button type="button" onclick="openStudentCardModal('${x.cls}', '${x.stId}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
+                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${x.cls}</strong> ${escapeHtml(x.name)}</span>
+                                    <span class="text-red-400 font-bold shrink-0">${x.pct}%</span>
+                                </button>
+                            `).join('') : '<div class="text-zinc-500">Нет учащихся в группе риска</div>'}
+                        </div>
+                        <div class="bg-neutral-950 border border-orange-500/25 rounded-xl p-3 space-y-1.5">
+                            <div class="font-bold text-orange-300">🚪 Частые пропуски 3+ (${highAbsences.length})</div>
+                            ${highAbsences.length ? highAbsences.slice(0, 6).map(x => `
+                                <button type="button" onclick="openStudentCardModal('${x.cls}', '${x.stId}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
+                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${x.cls}</strong> ${escapeHtml(x.name)}</span>
+                                    <span class="text-orange-400 font-bold shrink-0">${x.absences} Н</span>
+                                </button>
+                            `).join('') : '<div class="text-zinc-500">Систематических пропусков нет</div>'}
+                        </div>
+                        <div class="bg-neutral-950 border border-amber-400/25 rounded-xl p-3 space-y-1.5">
+                            <div class="font-bold text-amber-300">❓ Без оценок ФО (${ungradedAlert.length})</div>
+                            ${ungradedAlert.length ? ungradedAlert.slice(0, 6).map(x => `
+                                <button type="button" onclick="openStudentCardModal('${x.cls}', '${x.stId}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
+                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${x.cls}</strong> ${escapeHtml(x.name)}</span>
+                                    <span class="text-zinc-400 shrink-0">спросить</span>
+                                </button>
+                            `).join('') : '<div class="text-zinc-500">У всех накоплены оценки ФО</div>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function copyRiskMonitorReport() {
+            const snap = window._lastRiskSnapshot;
+            if (!snap) return;
+            const lines = [`⚠️ Сводка «Зона внимания» (${snap.qNum} четверть):`];
+            if (snap.lowRisk.length) {
+                lines.push('\n📉 Низкий результат:');
+                snap.lowRisk.forEach(x => lines.push(`• ${x.cls} — ${x.name} (${x.subj}): ${x.pct}%`));
+            }
+            if (snap.highAbsences.length) {
+                lines.push('\n🚪 Частые пропуски (3+):');
+                snap.highAbsences.forEach(x => lines.push(`• ${x.cls} — ${x.name} (${x.subj}): ${x.absences} Н`));
+            }
+            if (snap.ungradedAlert.length) {
+                lines.push('\n❓ Без оценок ФО (нужно опросить):');
+                snap.ungradedAlert.forEach(x => lines.push(`• ${x.cls} — ${x.name} (${x.subj})`));
+            }
+            copyTextSafe(lines.join('\n'));
+            showToast('Сводка «Зона внимания» скопирована');
+        }
+
+        // ==========================================
+        // 18.13. V12: КОНТРОЛЬ EDUMARK, ВЫГРУЗКА КСП (.DOC) И ТАБЕЛЬ НАДОМНОГО ОБУЧЕНИЯ 5В (.DOC)
+        // ==========================================
+        function isEdumarkSyncedForDate(lessonId, dateISO) {
+            const key = getMaterialsKey(dateISO, lessonId);
+            return Boolean(state.edumarkSyncedByDate && state.edumarkSyncedByDate[key]);
+        }
+
+        function setEdumarkSyncedForDate(lessonId, dateISO, isSynced) {
+            if (!state.edumarkSyncedByDate) state.edumarkSyncedByDate = {};
+            const key = getMaterialsKey(dateISO, lessonId);
+            if (isSynced) state.edumarkSyncedByDate[key] = true;
+            else delete state.edumarkSyncedByDate[key];
+            saveState();
+        }
+
+        function toggleEdumarkSynced(lessonId, dateISO) {
+            const next = !isEdumarkSyncedForDate(lessonId, dateISO);
+            setEdumarkSyncedForDate(lessonId, dateISO, next);
+            renderAll();
+            showToast(next ? '✓ Отмечено: оценки перенесены в Edumark' : 'Отметка Edumark снята');
+        }
+
+        function downloadLessonKspDoc() {
+            const ctx = state.activeMaterialsContext;
+            if (!ctx) return;
+            const goals = (document.getElementById('mat-goals')?.value || '').trim();
+            const handouts = (document.getElementById('mat-handouts')?.value || '').trim();
+            const homework = (document.getElementById('mat-homework')?.value || '').trim();
+            const extra = (document.getElementById('mat-extra')?.value || '').trim();
+
+            const presList = [];
+            document.querySelectorAll('#mat-presentations-list .pres-link-row').forEach(row => {
+                const t = row.querySelector('.pres-title-input')?.value.trim() || '';
+                const u = row.querySelector('.pres-url-input')?.value.trim() || '';
+                if (t || u) presList.push(u ? `${t || 'Ресурс'} (${u})` : t);
+            });
+
+            const resourcesText = [extra, ...presList].filter(Boolean).join('; ') || 'Учебник, презентация, раздаточный материал';
+            const docHtml = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>КСП — ${escapeHtml(ctx.className)} (${escapeHtml(ctx.dateDisplay)})</title>
+<style>
+  body { font-family: "Times New Roman", serif; font-size: 11.5pt; color: #000; line-height: 1.35; }
+  h2 { text-align: center; font-size: 13pt; margin: 0 0 10pt; text-transform: uppercase; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 10pt; }
+  th, td { border: 1px solid #000; padding: 5pt 6pt; vertical-align: top; }
+  th { background: #f3f4f6; text-align: left; font-weight: bold; }
+  .pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <h2>Краткосрочный план урока (КСП)</h2>
+  <table>
+    <tr><th style="width:28%;">Организация образования</th><td>КГУ «ОШ № 48», г. Караганда</td></tr>
+    <tr><th>Предмет / Класс</th><td>${escapeHtml(ctx.subjectName)} • ${escapeHtml(ctx.className)} класс</td></tr>
+    <tr><th>ФИО педагога</th><td>Хомин Руслан Витальевич</td></tr>
+    <tr><th>Дата</th><td>${escapeHtml(ctx.dateDisplay)}</td></tr>
+    <tr><th>Тема урока (по КТП)</th><td><strong>${escapeHtml(ctx.ktpTopic)}</strong></td></tr>
+    <tr><th>Цели урока / Критерии успеха</th><td class="pre">${escapeHtml(goals || '1. Освоить ключевые понятия и правила темы урока.\n2. Применить знания на практике с формативным оцениванием (1–10 баллов).')}</td></tr>
+    <tr><th>Ресурсы и оборудование</th><td>${escapeHtml(resourcesText)}</td></tr>
+  </table>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:18%;">Этап урока / Время</th>
+        <th style="width:42%;">Действия педагога и задания</th>
+        <th style="width:22%;">Оценивание (ФО 1–10)</th>
+        <th style="width:18%;">Ресурсы</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Начало урока</strong><br>(5 мин)</td>
+        <td>Организационный момент, проверка готовности, постановка темы и целей урока. Актуализация опорных знаний.</td>
+        <td>Устная похвала, обратная связь</td>
+        <td>Доска / проектор</td>
+      </tr>
+      <tr>
+        <td><strong>Середина урока</strong><br>(30 мин)</td>
+        <td class="pre">${escapeHtml(handouts || 'Объяснение материала, первичное закрепление и выполнение практических заданий по теме урока.')}</td>
+        <td>ФО по дескрипторам (1–10 баллов), взаимопроверка</td>
+        <td>Карточки А4, учебник, слайды</td>
+      </tr>
+      <tr>
+        <td><strong>Конец урока и Д/З</strong><br>(5 мин)</td>
+        <td class="pre">Рефлексия итогов урока.\n<strong>Домашнее задание:</strong> ${escapeHtml(homework || 'Повторить правило по теме урока, выполнить упражнение по учебнику.')}</td>
+        <td>Самооценка, выставление ФО в журнал</td>
+        <td>Дневник / Edumark</td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+            const blob = new Blob([docHtml], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `KSP_${ctx.className}_${ctx.dateISO}.doc`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('📄 КСП урока (.doc) скачан для Word');
+        }
+
+        function downloadHomeschoolLogDoc() {
+            const qNum = state.reportsQuarter || 2;
+            const [qStart, qEnd] = getQuarterBounds(qNum);
+            const students = state.rosters['5В'] || [];
+            const studentName = students[0]?.name || 'Тятин Александр';
+            const studentId = students[0]?.id || '5В_init_0';
+
+            const homeLessons = state.lessons.filter(l => (l.className || '').toUpperCase() === '5В' || l.shift === 'home');
+            const rows = [];
+
+            // Собираем все плановые и проведённые даты 5В в выбранной четверти
+            const cur = new Date(qStart.getFullYear(), qStart.getMonth(), qStart.getDate());
+            while (cur <= qEnd) {
+                const jsDay = cur.getDay();
+                const dateISO = toInputDateValue(cur);
+                homeLessons
+                    .filter(l => Number(l.day) === jsDay)
+                    .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start))
+                    .forEach(l => {
+                        const ktp = getLessonKtpInfo(l, cur);
+                        const jKey = getJournalKey(dateISO, l.id);
+                        const rec = (state.journalRecords[jKey] || {})[studentId];
+                        const isDone = isLessonCompletedForDate(l, dateISO);
+                        const hasData = Boolean(rec && (typeof rec.grade === 'number' || typeof rec.sorGrade === 'number' || rec.status === 'absent' || (rec.comment && rec.comment.trim())));
+                        if (!isDone && !hasData && !ktp.ktpEntry) return;
+
+                        let markStr = '—';
+                        if (rec) {
+                            if (rec.status === 'absent') markStr = 'Н';
+                            else {
+                                const parts = [];
+                                if (typeof rec.grade === 'number') parts.push(`ФО: ${rec.grade}`);
+                                if (typeof rec.sorGrade === 'number') {
+                                    const cfg = getLessonSorConfig(jKey, ktp.ktpEntry ? ktp.ktpEntry.topic : '');
+                                    parts.push(`СОР/СОЧ: ${rec.sorGrade}/${cfg.maxScore || 20}`);
+                                }
+                                if (parts.length) markStr = parts.join('; ');
+                                else if (isDone) markStr = 'Проведено';
+                            }
+                        } else if (isDone) {
+                            markStr = 'Проведено';
+                        }
+
+                        rows.push({
+                            dateDisplay: formatDateDDMMYYYY(cur),
+                            subject: ktp.subjectName,
+                            topic: ktp.ktpEntry ? `№${ktp.ktpEntry.num}. ${ktp.ktpEntry.topic}` : ktp.subjectName,
+                            markStr,
+                            comment: (rec && rec.comment) ? rec.comment : ''
+                        });
+                    });
+                cur.setDate(cur.getDate() + 1);
+            }
+
+            const rowsHtml = rows.map((r, i) => `
+                <tr>
+                    <td style="text-align:center;">${i + 1}</td>
+                    <td style="text-align:center;white-space:nowrap;">${r.dateDisplay}</td>
+                    <td>${escapeHtml(r.subject)}</td>
+                    <td>${escapeHtml(r.topic)}</td>
+                    <td style="text-align:center;">${escapeHtml(r.markStr)}</td>
+                    <td>${escapeHtml(r.comment)}</td>
+                </tr>
+            `).join('');
+
+            const docHtml = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>Табель надомного обучения 5В (${qNum} четверть)</title>
+<style>
+  body { font-family: "Times New Roman", serif; font-size: 11pt; color: #000; }
+  h2 { text-align: center; font-size: 13pt; margin: 0 0 8pt; }
+  .meta { margin-bottom: 10pt; font-size: 11pt; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; font-size: 10.5pt; }
+  th, td { border: 1px solid #000; padding: 4pt 5pt; vertical-align: top; }
+  th { background: #f3f4f6; font-weight: bold; }
+</style>
+</head>
+<body>
+  <h2>ТАБЕЛЬ ПРОВЕДЁННЫХ ЗАНЯТИЙ НАДОМНОГО ОБУЧЕНИЯ (${qNum} ЧЕТВЕРТЬ)</h2>
+  <div class="meta">
+    <strong>Организация образования:</strong> КГУ «ОШ № 48», г. Караганда<br>
+    <strong>Класс / Учащийся:</strong> 5 «В» — ${escapeHtml(studentName)}<br>
+    <strong>Педагог:</strong> Хомин Руслан Витальевич<br>
+    <strong>Всего занятий в табеле:</strong> ${rows.length}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:5%;">№</th>
+        <th style="width:13%;">Дата</th>
+        <th style="width:20%;">Предмет</th>
+        <th style="width:37%;">Тема урока по КТП</th>
+        <th style="width:13%;">Оценка / Статус</th>
+        <th style="width:12%;">Примечание</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center;">Нет данных за выбранную четверть</td></tr>'}</tbody>
+  </table>
+  <p style="margin-top:20pt;">Педагог: Хомин Р.В. ___________________ &nbsp;&nbsp;&nbsp; Родитель: ___________________</p>
+</body>
+</html>`;
+
+            const blob = new Blob([docHtml], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Tabel_Nadomnoe_5V_${qNum}chetvert.doc`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`🏠 Табель надомного обучения 5В (${qNum} четв.) скачан`);
+        }
+
+        // ==========================================
         // 19. ИНИЦИАЛИЗАЦИЯ ПОРТАЛА ПРИ ЗАГРУЗКЕ
         // ==========================================
         window.onload = function () {
@@ -9407,7 +9863,7 @@
       }
     });
 
-    ['sorSochConfigs', 'lessonMaterials', 'lessonNotesByDate', 'completedByDate', 'ktpOffsets'].forEach(dictKey => {
+    ['sorSochConfigs', 'lessonMaterials', 'lessonNotesByDate', 'completedByDate', 'edumarkSyncedByDate', 'ktpOffsets'].forEach(dictKey => {
       merged[dictKey] = { ...(merged[dictKey] || {}), ...(loc[dictKey] || {}) };
     });
 
@@ -9518,9 +9974,15 @@
               const remoteUpdated = String(checkJson.updatedAt);
               if (remoteUpdated > localUpdated) {
                 const remoteDump = JSON.parse(checkJson.data);
-                setCloudStatus('Конфликт версий — выберите действие');
-                openCloudConflictModal(remoteUpdated, localUpdated, remoteDump);
-                return;
+                const localRawStr = localStorage.getItem(STORAGE_KEY) || '';
+                const remoteRawStr = (remoteDump && remoteDump[STORAGE_KEY]) ? String(remoteDump[STORAGE_KEY]) : '';
+                if (remoteRawStr && remoteRawStr === localRawStr) {
+                  localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, remoteUpdated);
+                } else {
+                  setCloudStatus('Конфликт версий — выберите действие');
+                  openCloudConflictModal(remoteUpdated, localUpdated, remoteDump);
+                  return;
+                }
               }
             }
           } catch (_) {}
@@ -9557,7 +10019,7 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && isCloudDirty && isCloudAutosaveEnabled()) {
-      cloudSaveBeaconFallback();
+      runCloudAutosaveTick();
     }
   });
   window.addEventListener('pagehide', () => {
@@ -9742,12 +10204,24 @@
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        const dump = JSON.parse(String(reader.result || '{}'));
-        applyCleanPortalDump(dump);
-        setCloudStatus('Импортировано, обновляю...');
-        setTimeout(() => location.reload(), 400);
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (typeof pushAutoSnapshot === 'function') {
+          await pushAutoSnapshot('Перед импортом из .json');
+        }
+        if (parsed && Object.prototype.hasOwnProperty.call(parsed, STORAGE_KEY)) {
+          applyCleanPortalDump(parsed);
+          setCloudStatus('Импортировано, обновляю...');
+          setTimeout(() => location.reload(), 350);
+          return;
+        }
+        if (typeof importFullBackupJsonFile === 'function') {
+          importFullBackupJsonFile(file);
+          setCloudStatus('Бэкап восстановлен');
+          return;
+        }
+        throw new Error('Неизвестный формат JSON');
       } catch (e) {
         setCloudStatus('Ошибка чтения JSON: ' + e.message);
       }
@@ -9862,7 +10336,7 @@
 
       const wrap = document.createElement('div');
       wrap.className = 'drive-group';
-      wrap.innerHTML = `<h4>${group.folder} (${matched.length})</h4>`;
+      wrap.innerHTML = `<h4>${escapeHtml(group.folder)} (${matched.length})</h4>`;
 
       matched.forEach(file => {
         const row = document.createElement('div');

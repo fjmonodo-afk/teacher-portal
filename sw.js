@@ -1,4 +1,4 @@
-const CACHE_NAME = 'teacher-portal-cache-v8';
+const CACHE_NAME = 'teacher-portal-cache-v12';
 const CORE_ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (event) => {
