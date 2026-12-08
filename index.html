@@ -1155,20 +1155,32 @@
                             <i data-lucide="presentation" class="w-3.5 h-3.5"></i>
                             <span>Презентации и ссылки</span>
                         </label>
-                        <button type="button" onclick="addPresentationLinkRow()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/35 inline-flex items-center gap-1 transition">
-                            <i data-lucide="plus" class="w-3 h-3"></i>
-                            <span>Добавить ссылку / слайды</span>
-                        </button>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" onclick="openDrivePickerForCurrentMaterials()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 inline-flex items-center gap-1 transition" title="Выбрать презентацию (.pptx) или файл прямо из вашей папки «Школа» на Google Диске">
+                                <i data-lucide="hard-drive" class="w-3 h-3"></i>
+                                <span>С Google Диска</span>
+                            </button>
+                            <button type="button" onclick="addPresentationLinkRow()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/35 inline-flex items-center gap-1 transition">
+                                <i data-lucide="plus" class="w-3 h-3"></i>
+                                <span>Добавить ссылку / слайды</span>
+                            </button>
+                        </div>
                     </div>
                     <div id="mat-presentations-list" class="space-y-2"></div>
                     <p class="text-[11px] text-zinc-500">Укажите название презентации, видео или теста и вставьте ссылку (Google Презентации, LearningApps, YouTube и др.)</p>
                 </div>
 
                 <div class="bg-neutral-950/90 border border-orange-500/25 rounded-xl p-3.5 space-y-2">
-                    <label for="mat-handouts" class="text-xs font-bold uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
-                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                        <span>Раздаточный материал / Карточки / Текст для работы</span>
-                    </label>
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <label for="mat-handouts" class="text-xs font-bold uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                            <span>Раздаточный материал / Карточки / Текст для работы</span>
+                        </label>
+                        <button type="button" onclick="printHandoutA4TwoVariants()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-orange-500/20 hover:bg-orange-500 text-orange-300 hover:text-neutral-950 border border-orange-500/35 inline-flex items-center gap-1 transition" title="Сформировать лист А4 (2 варианта на лист с линией отреза) для печати">
+                            <i data-lucide="printer" class="w-3 h-3"></i>
+                            <span>Печать А4 (2 варианта)</span>
+                        </button>
+                    </div>
                     <textarea id="mat-handouts" rows="6" placeholder="Вставьте сюда текст карточек для распечатки, словарный диктант, вопросы для анализа текста или ссылку на Google Диск с раздаткой..." class="w-full rounded-xl border border-zinc-700 bg-neutral-900 text-zinc-100 px-3.5 py-2.5 text-sm leading-relaxed focus:ring-2 focus:ring-amber-400 outline-none resize-y min-h-[130px]"></textarea>
                 </div>
 
@@ -2351,30 +2363,36 @@
                 clearTimeout(_saveStateTimer);
                 _saveStateTimer = null;
             }
+            const serializedState = JSON.stringify({
+                lessons: state.lessons,
+                rosters: state.rosters,
+                journalRecords: state.journalRecords,
+                sorSochConfigs: state.sorSochConfigs,
+                lessonMaterials: state.lessonMaterials,
+                lessonNotesByDate: state.lessonNotesByDate,
+                completedByDate: state.completedByDate,
+                ktpOffsets: state.ktpOffsets,
+                notesMigratedToDate: state.notesMigratedToDate,
+                completedMigratedToDate: state.completedMigratedToDate,
+                bellEnabled: state.bellEnabled,
+                driveFiles: state.driveFiles,
+                aiReflections: state.aiReflections,
+                aiSources: state.aiSources,
+                showGaps: state.showGaps
+            });
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                    lessons: state.lessons,
-                    rosters: state.rosters,
-                    journalRecords: state.journalRecords,
-                    sorSochConfigs: state.sorSochConfigs,
-                    lessonMaterials: state.lessonMaterials,
-                    lessonNotesByDate: state.lessonNotesByDate,
-                    completedByDate: state.completedByDate,
-                    ktpOffsets: state.ktpOffsets,
-                    notesMigratedToDate: state.notesMigratedToDate,
-                    completedMigratedToDate: state.completedMigratedToDate,
-                    bellEnabled: state.bellEnabled,
-                    driveFiles: state.driveFiles,
-                    aiReflections: state.aiReflections,
-                    aiSources: state.aiSources,
-                    showGaps: state.showGaps
-                }));
-                updateSidebarCounters();
-                if (typeof markCloudDirty === 'function') markCloudDirty(true);
-                if (typeof updateStorageMeter === 'function') updateStorageMeter();
+                localStorage.setItem(STORAGE_KEY, serializedState);
             } catch (e) {
-                // Игнорируем переполнение хранилища
+                if (typeof showToast === 'function') {
+                    showToast('⚠️ Память localStorage заполнена — данные сохранены в IndexedDB');
+                }
             }
+            if (typeof mirrorMainStateToIdb === 'function') {
+                mirrorMainStateToIdb(serializedState);
+            }
+            updateSidebarCounters();
+            if (typeof markCloudDirty === 'function') markCloudDirty(true);
+            if (typeof updateStorageMeter === 'function') updateStorageMeter();
         }
 
         function saveStateDebounced(delayMs = 300) {
@@ -8986,6 +9004,150 @@
         }
 
         // ==========================================
+        // 18.11. V10: ПЕЧАТЬ РАЗДАТКИ А4 (2 ВАРИАНТА) И ЗЕРКАЛО ХРАНИЛИЩА В INDEXEDDB
+        // ==========================================
+        function printHandoutA4TwoVariants() {
+            const rawText = (document.getElementById('mat-handouts')?.value || '').trim();
+            if (!rawText) {
+                showToast('Сначала заполните поле «Раздаточный материал» (или нажмите «Собрать черновик через ИИ»)');
+                return;
+            }
+            const ctx = state.activeMaterialsContext || {
+                className: '',
+                subjectName: 'Русский язык / Литература',
+                dateDisplay: formatDateDDMMYYYY(new Date()),
+                ktpTopic: ''
+            };
+
+            // Разделяем на Вариант 1 и Вариант 2, если оба указаны в тексте
+            let var1Text = rawText;
+            let var2Text = rawText;
+            let hasTwoVariants = false;
+
+            const v2Match = rawText.match(/(?:^|\n)\s*(?:ВАРИАНТ|Вариант)\s*2\s*[:.\-–—]?\s*/i);
+            if (v2Match && typeof v2Match.index === 'number') {
+                const part1 = rawText.slice(0, v2Match.index).trim();
+                const part2 = rawText.slice(v2Match.index).trim();
+                if (part1 && part2) {
+                    var1Text = part1.replace(/^\s*(?:ВАРИАНТ|Вариант)\s*1\s*[:.\-–—]?\s*/i, '').trim();
+                    var2Text = part2.replace(/^\s*(?:ВАРИАНТ|Вариант)\s*2\s*[:.\-–—]?\s*/i, '').trim();
+                    hasTwoVariants = true;
+                }
+            }
+
+            const renderCardHtml = (variantLabel, bodyText) => `
+                <div class="card">
+                    <div class="card-head">
+                        <div class="card-meta">${escapeHtml(ctx.className)} • ${escapeHtml(ctx.subjectName)} • ${escapeHtml(ctx.dateDisplay)}</div>
+                        <div class="card-var">${variantLabel}</div>
+                    </div>
+                    ${ctx.ktpTopic ? `<div class="card-topic">${escapeHtml(ctx.ktpTopic)}</div>` : ''}
+                    <div class="card-student">ФИ ученика: _________________________________________ &nbsp;&nbsp; Балл: _____ / 10</div>
+                    <div class="card-body">${escapeHtml(bodyText)}</div>
+                </div>
+            `;
+
+            const win = window.open('', '_blank', 'width=1120,height=780');
+            if (!win) {
+                showToast('Разрешите всплывающие окна в браузере для печати А4');
+                return;
+            }
+            win.document.write(`<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Раздаточный материал А4 — ${escapeHtml(ctx.className)} (${escapeHtml(ctx.dateDisplay)})</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Times New Roman", Georgia, serif; color: #111; background: #fff; }
+  .toolbar { padding: 10px 16px; background: #18181b; color: #fff; font-family: system-ui, sans-serif; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .toolbar button { background: #fbbf24; color: #09090b; border: 0; border-radius: 8px; padding: 7px 14px; font-weight: 700; cursor: pointer; }
+  .sheet { display: grid; grid-template-columns: 1fr 1fr; min-height: calc(100vh - 48px); }
+  .card { padding: 10mm 9mm; display: flex; flex-direction: column; gap: 6px; }
+  .card:first-child { border-right: 1px dashed #666; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1.5px solid #111; padding-bottom: 4px; }
+  .card-meta { font-size: 11pt; font-weight: bold; }
+  .card-var { font-size: 11pt; font-weight: bold; text-transform: uppercase; border: 1px solid #111; padding: 1px 8px; border-radius: 4px; }
+  .card-topic { font-size: 10pt; font-style: italic; color: #333; }
+  .card-student { font-size: 10.5pt; margin: 4px 0 6px; }
+  .card-body { font-size: 11.5pt; line-height: 1.42; white-space: pre-wrap; word-break: break-word; }
+  @media print {
+    .toolbar { display: none !important; }
+    .sheet { min-height: auto; height: 100%; }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>Лист А4 (альбомная, 2 карточки с линией отреза) • ${hasTwoVariants ? 'Распознаны Вариант 1 и Вариант 2' : 'Продублировано на 2 карточки'}</span>
+    <button onclick="window.print()">🖨 Печать / Сохранить в PDF</button>
+  </div>
+  <div class="sheet">
+    ${renderCardHtml('Вариант 1', var1Text)}
+    ${renderCardHtml(hasTwoVariants ? 'Вариант 2' : 'Вариант 1 (копия)', var2Text)}
+  </div>
+</body>
+</html>`);
+            win.document.close();
+        }
+
+        // Зеркало основного хранилища в IndexedDB (подстраховка на случай лимита localStorage)
+        const MAIN_IDB_NAME = 'teacher_portal_main_db_v1';
+        const MAIN_IDB_STORE = 'kv';
+
+        function openMainStateIdb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error('No IDB'));
+                const req = indexedDB.open(MAIN_IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(MAIN_IDB_STORE)) {
+                        db.createObjectStore(MAIN_IDB_STORE);
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function mirrorMainStateToIdb(serializedStr) {
+            try {
+                const db = await openMainStateIdb();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(MAIN_IDB_STORE, 'readwrite');
+                    tx.objectStore(MAIN_IDB_STORE).put(serializedStr, STORAGE_KEY);
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error);
+                });
+            } catch (_) {}
+        }
+
+        async function restoreMainStateFromIdbIfEmpty() {
+            if (localStorage.getItem(STORAGE_KEY)) return false;
+            try {
+                const db = await openMainStateIdb();
+                const saved = await new Promise((resolve, reject) => {
+                    const tx = db.transaction(MAIN_IDB_STORE, 'readonly');
+                    const req = tx.objectStore(MAIN_IDB_STORE).get(STORAGE_KEY);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => reject(req.error);
+                });
+                if (saved && typeof saved === 'string') {
+                    try { localStorage.setItem(STORAGE_KEY, saved); } catch (_) {}
+                    loadState();
+                    renderAll();
+                    renderDriveRepository();
+                    renderAiMemoryList();
+                    renderAiSourcesList();
+                    showToast('💾 Данные восстановлены из резервного хранилища IndexedDB');
+                    return true;
+                }
+            } catch (_) {}
+            return false;
+        }
+
+        // ==========================================
         // 19. ИНИЦИАЛИЗАЦИЯ ПОРТАЛА ПРИ ЗАГРУЗКЕ
         // ==========================================
         window.onload = function () {
@@ -9010,9 +9172,12 @@
 
             updateStorageMeter();
             registerOfflineServiceWorker();
-            if (typeof autoSyncFromCloudOnLoad === 'function') {
-                autoSyncFromCloudOnLoad(wasEmptyDevice);
-            }
+            (async () => {
+                const restoredFromIdb = wasEmptyDevice ? await restoreMainStateFromIdbIfEmpty() : false;
+                if (typeof autoSyncFromCloudOnLoad === 'function') {
+                    autoSyncFromCloudOnLoad(wasEmptyDevice && !restoredFromIdb);
+                }
+            })();
 
             setInterval(updateLiveClockAndStatus, 1000);
         };
@@ -9082,7 +9247,7 @@
     display: none;
     position: fixed;
     inset: 0;
-    z-index: 100000;
+    z-index: 100;
     background: rgba(15, 23, 42, 0.7);
     align-items: center;
     justify-content: center;
@@ -9608,7 +9773,47 @@
     sel.innerHTML = opts.join('');
   }
 
+  let _drivePickerForMaterialsModal = false;
+
+  async function openDrivePickerForCurrentMaterials() {
+    _drivePickerForMaterialsModal = true;
+    populateDriveAttachSelect();
+    const ctx = state.activeMaterialsContext;
+    const sel = document.getElementById('drive-attach-lesson');
+    if (ctx && sel) {
+      const targetVal = `${ctx.dateISO}__${ctx.lessonId}`;
+      if (!Array.from(sel.options).some(o => o.value === targetVal)) {
+        const opt = document.createElement('option');
+        opt.value = targetVal;
+        opt.textContent = `${ctx.dateDisplay} • ${ctx.className} • ${ctx.subjectName}`;
+        sel.insertBefore(opt, sel.firstChild);
+      }
+      sel.value = targetVal;
+    }
+    document.getElementById('drive-modal').classList.add('open');
+    if (cachedDriveFolders.length === 0) await loadDriveFiles(false);
+  }
+
   function attachSchoolDriveFileToLesson(fileName, fileUrl) {
+    if (_drivePickerForMaterialsModal && state.activeMaterialsContext) {
+      const rows = Array.from(document.querySelectorAll('#mat-presentations-list .pres-link-row'));
+      const emptyRow = rows.find(r => {
+        const t = r.querySelector('.pres-title-input')?.value.trim();
+        const u = r.querySelector('.pres-url-input')?.value.trim();
+        return !t && !u;
+      });
+      if (emptyRow) {
+        emptyRow.querySelector('.pres-title-input').value = fileName;
+        emptyRow.querySelector('.pres-url-input').value = fileUrl;
+      } else {
+        addPresentationLinkRow(fileName, fileUrl);
+      }
+      _drivePickerForMaterialsModal = false;
+      document.getElementById('drive-modal').classList.remove('open');
+      showToast(`📁 «${fileName}» добавлен в материалы урока`);
+      return;
+    }
+
     const sel = document.getElementById('drive-attach-lesson');
     if (!sel || !sel.value) {
       showToast('Выберите урок в списке сверху');
@@ -9625,6 +9830,7 @@
   }
 
   async function openDriveModal() {
+    _drivePickerForMaterialsModal = false;
     populateDriveAttachSelect();
     document.getElementById('drive-modal').classList.add('open');
     if (cachedDriveFolders.length === 0) await loadDriveFiles(false);
