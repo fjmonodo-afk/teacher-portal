@@ -1299,7 +1299,7 @@
             <div id="journal-scale-bar" class="px-5 py-2.5 border-b border-zinc-800 bg-neutral-950/90 flex items-center gap-3 flex-wrap text-xs shrink-0">
                 <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-amber-300">
                     <input type="checkbox" id="sor-mode-toggle" onchange="toggleSorMode(this.checked)" class="rounded accent-amber-400 w-4 h-4">
-                    <span>Режим СОР / СОЧ (настраиваемый балл)</span>
+                    <span>Блок СОР / СОЧ (отдельно от ФО)</span>
                 </label>
                 <div id="sor-max-controls" class="hidden items-center gap-2 flex-wrap">
                     <span class="text-zinc-400">Макс. балл:</span>
@@ -2859,7 +2859,7 @@
 
                                 ${jStats.hasData ? `
                                     <div class="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/35 text-[11px] text-amber-200 font-semibold flex items-center justify-between gap-1.5 flex-wrap">
-                                        <span>Оценок: ${jStats.gradedCount}${jStats.avgGrade ? ` (ср. ${jStats.avgGrade}${jStats.maxScoreLabel})` : ''} • ${jStats.absentCount > 0 ? `Н: ${jStats.absentCount}` : 'Все'}</span>
+                                        <span>${jStats.sorCount > 0 ? `СОР: ${jStats.sorCount} (${jStats.sorAvg}${jStats.maxScoreLabel || ''})` : ''}${jStats.sorCount > 0 && jStats.foCount > 0 ? ' • ' : ''}${jStats.foCount > 0 ? `ФО: ${jStats.foCount} (${jStats.foAvg})` : (jStats.sorCount === 0 ? 'Оценок: 0' : '')} • ${jStats.absentCount > 0 ? `Н: ${jStats.absentCount}` : 'Все'}</span>
                                         <button type="button" onclick="toggleEdumarkSynced('${lesson.id}', '${dateISO}')" class="px-1.5 py-0.5 rounded text-[10px] font-bold transition ${isEdumarkSyncedForDate(lesson.id, dateISO) ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/40' : 'bg-neutral-950/80 text-sky-300 border border-sky-500/35 hover:bg-sky-600 hover:text-white'}" title="Отметить, что оценки перенесены в Edumark">
                                             ${isEdumarkSyncedForDate(lesson.id, dateISO) ? '✓ Edumark' : 'Edumark?'}
                                         </button>
@@ -3967,35 +3967,47 @@
             const cfg = state.sorSochConfigs[key];
             const maxScoreLabel = (cfg && cfg.enabled) ? `/${cfg.maxScore}` : '';
             if (!recMap) {
-                return { hasData: false, gradedCount: 0, avgGrade: null, absentCount: 0, maxScoreLabel };
+                return { hasData: false, gradedCount: 0, avgGrade: null, foCount: 0, foAvg: null, sorCount: 0, sorAvg: null, absentCount: 0, maxScoreLabel };
             }
-            let gradedCount = 0;
-            let sumGrades = 0;
+            let foCount = 0, foSum = 0;
+            let sorCount = 0, sorSum = 0;
             let absentCount = 0;
             let hasAny = false;
 
-            const isSorMode = Boolean(cfg && cfg.enabled);
             Object.values(recMap).forEach(r => {
+                if (!r) return;
                 if (r.status === 'absent') {
                     absentCount++;
                     hasAny = true;
                 } else if (r.status === 'late') {
                     hasAny = true;
                 }
-                const val = isSorMode ? r.sorGrade : r.grade;
-                if (typeof val === 'number') {
-                    gradedCount++;
-                    sumGrades += val;
+                if (typeof r.grade === 'number') {
+                    foCount++;
+                    foSum += r.grade;
                     hasAny = true;
-                } else if (!isSorMode && typeof r.sorGrade === 'number') {
+                }
+                if (typeof r.sorGrade === 'number') {
+                    sorCount++;
+                    sorSum += r.sorGrade;
                     hasAny = true;
                 }
             });
 
+            const isSorMode = Boolean(cfg && cfg.enabled);
+            const gradedCount = isSorMode ? sorCount : foCount;
+            const avgGrade = isSorMode
+                ? (sorCount > 0 ? (sorSum / sorCount).toFixed(1) : null)
+                : (foCount > 0 ? (foSum / foCount).toFixed(1) : null);
+
             return {
                 hasData: hasAny,
                 gradedCount,
-                avgGrade: gradedCount > 0 ? (sumGrades / gradedCount).toFixed(1) : null,
+                avgGrade,
+                foCount,
+                foAvg: foCount > 0 ? (foSum / foCount).toFixed(1) : null,
+                sorCount,
+                sorAvg: sorCount > 0 ? (sorSum / sorCount).toFixed(1) : null,
                 absentCount,
                 maxScoreLabel
             };
@@ -4038,9 +4050,14 @@
             const summaryEl = document.getElementById('journal-lesson-summary');
             if (summaryEl) {
                 const metrics = getJournalQualityMetrics(ctx.dateISO, ctx.lessonId, ctx.ktpTopic);
+                const sorBadge = summary.sorCount > 0
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-red-600/20 border border-red-500/35 text-red-200 font-bold">СОР/СОЧ: ${summary.sorCount} (ср. ${summary.sorAvg}${summary.maxScoreLabel || '/20'})</span>`
+                    : '';
+                const foBadge = `<span class="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-300 font-bold">ФО: ${summary.foCount}${summary.foAvg ? ` (ср. ${summary.foAvg})` : ''}</span>`;
                 summaryEl.innerHTML = `
                     <span class="px-2.5 py-1 rounded-lg bg-neutral-950 border border-zinc-800 text-zinc-300 font-semibold">Уч.: ${students.length}</span>
-                    <span class="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/30 text-amber-300 font-bold">Оц.: ${summary.gradedCount}${summary.avgGrade ? ` (ср. ${summary.avgGrade}${summary.maxScoreLabel})` : ''}</span>
+                    ${sorBadge}
+                    ${foBadge}
                     ${metrics ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold" title="Качество знаний / Успеваемость">Кач.: ${metrics.quality}% • Усп.: ${metrics.pass}%</span>` : ''}
                     <span class="px-2.5 py-1 rounded-lg bg-red-600/20 border border-red-500/35 text-red-300 font-bold">Н: ${summary.absentCount}</span>
                 `;
@@ -4235,11 +4252,11 @@
             }
             const batchFoWrap = document.getElementById('batch-fo-wrap');
             if (batchFoWrap) {
-                batchFoWrap.style.display = sorCfg.enabled ? 'none' : 'inline-flex';
+                batchFoWrap.style.display = 'inline-flex';
             }
             if (footerLegend) {
                 if (sorCfg.enabled) {
-                    footerLegend.innerHTML = `<span class="font-semibold text-amber-300">Режим СОР / СОЧ:</span><span>Настраиваемый максимум — <strong>${sorCfg.maxScore}</strong> баллов (с автоподсчётом %)</span>`;
+                    footerLegend.innerHTML = `<span class="font-semibold text-amber-300">Два отдельных блока:</span><span>ФО (1–10) и СОР/СОЧ (макс. <strong>${sorCfg.maxScore}</strong> б.) — не смешиваются</span>`;
                 } else {
                     footerLegend.innerHTML = `
                         <span class="font-semibold text-zinc-200">10-балльная шкала ФО:</span>
@@ -4277,29 +4294,36 @@
                 const rec = recMap[st.id] || { status: 'present', grade: null, sorGrade: null, comment: '' };
                 const overall = foAvgMap[st.id] || null;
 
-                let gradeControlHtml = '';
+                let foButtonsHtml = '';
+                for (let g = 1; g <= 10; g++) {
+                    foButtonsHtml += `
+                        <button type="button" onclick="setStudentGrade('${st.id}', ${g})" class="w-7 h-7 sm:w-7 sm:h-7 rounded-lg text-xs transition flex items-center justify-center ${getGradeButtonStyle(g, rec.grade === g)}">
+                            ${g}
+                        </button>
+                    `;
+                }
+
+                let sorBlockHtml = '';
                 if (sorCfg.enabled) {
                     const hasSor = typeof rec.sorGrade === 'number';
                     const pctText = hasSor && sorCfg.maxScore > 0 ? `${Math.round((rec.sorGrade / sorCfg.maxScore) * 100)}%` : '—';
-                    gradeControlHtml = `
-                        <div class="inline-flex items-center gap-2 bg-neutral-950 border border-amber-500/40 rounded-xl px-2.5 py-1">
+                    sorBlockHtml = `
+                        <div class="inline-flex items-center gap-2 bg-red-950/35 border border-red-500/45 rounded-xl px-2.5 py-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-red-300">СОР/СОЧ</span>
                             <input type="number" class="sor-grade-input w-16 px-2 py-1 rounded-lg border border-zinc-700 bg-neutral-900 text-amber-300 font-bold text-xs text-center outline-none focus:ring-1 focus:ring-amber-400" min="0" max="${sorCfg.maxScore}" step="0.5" placeholder="Балл" value="${hasSor ? rec.sorGrade : ''}" oninput="setStudentCustomGrade('${st.id}', this.value, this)" onkeydown="handleSorGradeKeydown(event, this)">
                             <span class="sor-max-label text-xs text-zinc-400 font-semibold">/ ${sorCfg.maxScore}</span>
-                            <span class="sor-pct-badge text-xs font-bold text-emerald-400 min-w-[36px] text-right">${pctText}</span>
+                            <span class="sor-pct-badge text-xs font-bold text-emerald-400 min-w-[34px] text-right">${pctText}</span>
                             <span class="sor-level-badge text-[10px] font-bold px-1.5 py-0.5 rounded ${hasSor ? getAchievementLevel(Math.round((rec.sorGrade / sorCfg.maxScore) * 100)).cls : 'text-zinc-600'}">${hasSor ? getAchievementLevel(Math.round((rec.sorGrade / sorCfg.maxScore) * 100)).label : ''}</span>
                         </div>
                     `;
-                } else {
-                    let gradeButtonsHtml = '';
-                    for (let g = 1; g <= 10; g++) {
-                        gradeButtonsHtml += `
-                            <button type="button" onclick="setStudentGrade('${st.id}', ${g})" class="w-7 h-7 sm:w-7 sm:h-7 rounded-lg text-xs transition flex items-center justify-center ${getGradeButtonStyle(g, rec.grade === g)}">
-                                ${g}
-                            </button>
-                        `;
-                    }
-                    gradeControlHtml = `<div class="flex items-center gap-1 flex-wrap">${gradeButtonsHtml}</div>`;
                 }
+
+                const gradeControlHtml = sorCfg.enabled
+                    ? `<div class="flex flex-col gap-1.5">
+                           <div class="flex items-center gap-1.5 flex-wrap">${sorBlockHtml}</div>
+                           <div class="flex items-center gap-1 flex-wrap"><span class="text-[10px] font-bold uppercase text-amber-400/90 mr-0.5">ФО:</span>${foButtonsHtml}</div>
+                       </div>`
+                    : `<div class="flex items-center gap-1 flex-wrap">${foButtonsHtml}</div>`;
 
                 const isActiveKbdRow = (idx === activeJournalRowIdx);
                 return `
@@ -6456,21 +6480,21 @@
 
             const rows = [
                 cfg.enabled
-                    ? ['№', 'ФИО', 'Посещаемость', `Балл (из ${cfg.maxScore})`, '%', 'Уровень', 'Комментарий'].join('\t')
+                    ? ['№', 'ФИО', 'Посещаемость', 'Балл ФО (1–10)', `СОР/СОЧ (из ${cfg.maxScore})`, '%', 'Уровень', 'Комментарий'].join('\t')
                     : ['№', 'ФИО', 'Посещаемость', 'Балл ФО', 'Комментарий'].join('\t')
             ];
 
             students.forEach((st, idx) => {
                 const r = recMap[st.id] || { status: 'present', grade: null, sorGrade: null, comment: '' };
                 const stText = r.status === 'absent' ? 'Н' : (r.status === 'late' ? 'Оп.' : '+');
-                const activeVal = cfg.enabled ? r.sorGrade : r.grade;
-                const gradeStr = typeof activeVal === 'number' ? String(activeVal) : '';
+                const foStr = typeof r.grade === 'number' ? String(r.grade) : '';
                 if (cfg.enabled) {
-                    const pct = typeof activeVal === 'number' ? Math.round((activeVal / (cfg.maxScore || 20)) * 100) : '';
-                    const lvl = typeof activeVal === 'number' ? getAchievementLevel(pct).label : '';
-                    rows.push([idx + 1, st.name, stText, gradeStr, pct === '' ? '' : `${pct}%`, lvl, r.comment || ''].join('\t'));
+                    const sorStr = typeof r.sorGrade === 'number' ? String(r.sorGrade) : '';
+                    const pct = typeof r.sorGrade === 'number' ? Math.round((r.sorGrade / (cfg.maxScore || 20)) * 100) : '';
+                    const lvl = typeof r.sorGrade === 'number' ? getAchievementLevel(pct).label : '';
+                    rows.push([idx + 1, st.name, stText, foStr, sorStr, pct === '' ? '' : `${pct}%`, lvl, r.comment || ''].join('\t'));
                 } else {
-                    rows.push([idx + 1, st.name, stText, gradeStr, r.comment || ''].join('\t'));
+                    rows.push([idx + 1, st.name, stText, foStr, r.comment || ''].join('\t'));
                 }
             });
 
@@ -8575,7 +8599,7 @@
             const key = getJournalKey(ctx.dateISO, ctx.lessonId);
             const sorCfg = getLessonSorConfig(key, ctx.ktpTopic);
 
-            if (!sorCfg.enabled && /^[0-9]$/.test(e.key)) {
+            if (/^[0-9]$/.test(e.key)) {
                 e.preventDefault();
                 const gradeVal = e.key === '0' ? 10 : Number(e.key);
                 setStudentGrade(st.id, gradeVal);
