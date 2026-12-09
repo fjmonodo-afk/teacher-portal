@@ -803,6 +803,46 @@
         </div>
     </div>
 
+    <!-- Модальное окно: Перенос даты СОР / СОЧ (синхронно с журналом и расписанием) -->
+    <div id="move-assessment-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[76] hidden items-center justify-center p-4">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/35 w-full max-w-md overflow-hidden">
+            <div class="px-5 py-4 border-b border-zinc-800 bg-neutral-950 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-amber-400/15 border border-amber-400/35 p-2 rounded-xl text-amber-400">
+                        <i data-lucide="calendar-sync" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">Перенести дату СОР / СОЧ</h3>
+                        <p id="move-assess-subtitle" class="text-[11px] text-zinc-400">Класс • Предмет</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeMoveAssessmentDateModal()" class="text-zinc-400 hover:text-amber-400 p-1 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveMoveAssessmentDateForm(event)" class="p-5 space-y-4">
+                <input type="hidden" id="move-assess-old-jkey">
+                <input type="hidden" id="move-assess-class">
+                <input type="hidden" id="move-assess-subject">
+                <input type="hidden" id="move-assess-old-date">
+                <input type="hidden" id="move-assess-kind">
+                <input type="hidden" id="move-assess-max">
+                <div id="move-assess-info" class="bg-neutral-950 border border-zinc-800 rounded-xl p-3 text-xs text-zinc-300 leading-relaxed"></div>
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">Новая дата проведения (Пн–Пт)</label>
+                    <input type="date" id="move-assess-new-date" required class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-400 outline-none [color-scheme:dark]">
+                </div>
+                <div class="text-[11px] text-zinc-400 leading-snug">
+                    Все выставленные баллы за эту работу перенесутся на новую дату в журнале. Оценки ФО и посещаемость старого дня останутся нетронутыми.
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+                    <button type="button" onclick="closeMoveAssessmentDateModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-zinc-400 hover:bg-neutral-800 transition">Отмена</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-amber-400 hover:bg-amber-300 text-neutral-950 shadow-sm transition">Перенести дату</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     </div> <!-- Конец правой рабочей области портала -->
 
     <!-- Модальное окно: Добавление / Редактирование файла в библиотеке Google Диска -->
@@ -2448,28 +2488,34 @@
                     }
                 }
                 const cfg = state.sorSochConfigs[jKey];
+                const isExplicitFo = Boolean(cfg && (cfg.kind === 'FO' || cfg.enabled === false));
                 const isSorTopic = /(^|[^А-Яа-яЁёA-Za-z])(СОР|СОЧ)([^А-Яа-яЁёA-Za-z]|$)/i.test(topic);
                 const vals = Object.values(recMap);
                 const hasOverTen = vals.some(r => r && typeof r.grade === 'number' && r.grade > 10);
                 const hasAnySorGrade = vals.some(r => r && typeof r.sorGrade === 'number');
-                const isSorLesson = Boolean((cfg && cfg.enabled) || isSorTopic || hasOverTen);
+                const isSorLesson = Boolean((!isExplicitFo && ((cfg && cfg.enabled) || isSorTopic)) || hasOverTen);
 
                 if (isSorLesson) {
                     let maxMoved = 0;
+                    let movedThisKey = false;
                     Object.values(recMap).forEach(r => {
                         if (!r || typeof r.grade !== 'number') return;
-                        // Переносим, если оценка > 10 (точно СОР/СОЧ) ИЛИ это дата СОР/СОЧ из старой версии, где sorGrade ещё пустой
-                        if (r.grade > 10 || (!hasAnySorGrade && typeof r.sorGrade !== 'number')) {
+                        if (r.grade > 10 || (!isExplicitFo && !hasAnySorGrade && typeof r.sorGrade !== 'number')) {
                             r.sorGrade = r.grade;
                             if (r.grade > maxMoved) maxMoved = r.grade;
                             r.grade = null;
                             migratedSorAny = true;
+                            movedThisKey = true;
                         }
                     });
-                    if (migratedSorAny && (!cfg || !cfg.enabled || (maxMoved > (cfg.maxScore || 0)))) {
-                        const prevMax = (cfg && cfg.maxScore) ? cfg.maxScore : (/СОЧ/i.test(topic) ? 20 : 15);
+                    if (movedThisKey && (!cfg || !cfg.enabled || (maxMoved > (cfg.maxScore || 0)))) {
+                        const detectedKind = (cfg && (cfg.kind === 'SOCH' || cfg.kind === 'SOR'))
+                            ? cfg.kind
+                            : (/СОЧ/i.test(topic) ? 'SOCH' : 'SOR');
+                        const prevMax = (cfg && cfg.maxScore) ? cfg.maxScore : (detectedKind === 'SOCH' ? 20 : 15);
                         state.sorSochConfigs[jKey] = {
                             enabled: true,
+                            kind: detectedKind,
                             maxScore: Math.max(prevMax, maxMoved)
                         };
                     }
@@ -2785,9 +2831,13 @@
             let sumCount = 0;
             DAYS_CONFIG.forEach(day => {
                 const dDate = getDateForDayOfWeek(state.selectedMonday, day.id);
+                const dISO = toInputDateValue(dDate);
                 filtered.forEach(l => {
+                    if (Number(l.day) !== day.id) return;
                     const ktpInfo = getLessonKtpInfo(l, dDate);
-                    if (ktpInfo.ktpEntry && /СОР|СОЧ/i.test(ktpInfo.ktpEntry.topic)) {
+                    const topicStr = ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : '';
+                    const aKind = getAssessmentKindForKey(getJournalKey(dISO, l.id), topicStr);
+                    if (aKind === 'SOR' || aKind === 'SOCH') {
                         sumCount++;
                     }
                 });
@@ -2920,7 +2970,8 @@
 
                         const style = getClassStyle(lesson.className);
                         const ktpInfo = getLessonKtpInfo(lesson, dayDate);
-                        const isSumWork = ktpInfo.ktpEntry && /СОР|СОЧ/i.test(ktpInfo.ktpEntry.topic);
+                        const sumKindForCard = getAssessmentKindForKey(getJournalKey(dateISO, lesson.id), ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : '');
+                        const isSumWork = sumKindForCard === 'SOR' || sumKindForCard === 'SOCH';
                         const startM = timeToMinutes(lesson.start);
                         const endM = timeToMinutes(lesson.end);
                         const isNow = isToday && currentMins >= startM && currentMins < endM;
@@ -2952,7 +3003,7 @@
 
                                 <div class="text-xs font-bold text-amber-300 mb-1.5 flex items-center justify-between gap-2">
                                     <span>${escapeHtml(ktpInfo.subjectName)}</span>
-                                    ${isSumWork ? '<span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-red-600 text-white">СОР / СОЧ</span>' : ''}
+                                    ${isSumWork ? `<span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded ${sumKindForCard === 'SOCH' ? 'bg-red-600 text-white' : 'bg-amber-500 text-neutral-950'}">${sumKindForCard === 'SOCH' ? 'СОЧ' : 'СОР'}</span>` : ''}
                                 </div>
 
                                 ${ktpInfo.ktpEntry ? `
@@ -4060,10 +4111,11 @@
             });
             if (hasFo && !hasSor) {
                 const cur = getLessonSorConfig(key, ctx.ktpTopic);
-                state.sorSochConfigs[key] = { enabled: true, maxScore: Math.max(cur.maxScore || 15, maxVal) };
-                showToast(`Перенесено в СОР/СОЧ: ${moved} оц.`);
+                const nextKind = cur.kind === 'SOCH' ? 'SOCH' : (/СОЧ/i.test(ctx.ktpTopic || '') ? 'SOCH' : 'SOR');
+                state.sorSochConfigs[key] = { enabled: true, kind: nextKind, maxScore: Math.max(cur.maxScore || (nextKind === 'SOCH' ? 20 : 15), maxVal) };
+                showToast(`Перенесено в ${nextKind === 'SOCH' ? 'СОЧ' : 'СОР'}: ${moved} оц.`);
             } else if (hasSor && !hasFo) {
-                state.sorSochConfigs[key] = { enabled: false, maxScore: 20 };
+                state.sorSochConfigs[key] = { enabled: false, kind: 'FO', maxScore: 15 };
                 showToast(`Перенесено в ФО: ${moved} оц.`);
             } else {
                 showToast(`Поменял местами ФО и СОР/СОЧ (${moved} уч.)`);
@@ -4147,8 +4199,17 @@
         function getLessonJournalSummary(dateISO, lessonId, className) {
             const key = getJournalKey(dateISO, lessonId);
             const recMap = state.journalRecords[key];
-            const cfg = state.sorSochConfigs[key];
-            const maxScoreLabel = (cfg && cfg.enabled) ? `/${cfg.maxScore}` : '';
+            let topicStr = '';
+            const lObj = state.lessons.find(l => l.id === lessonId);
+            if (lObj && dateISO) {
+                const [yy, mm, dd] = dateISO.split('-').map(Number);
+                if (yy && mm && dd) {
+                    const ki = getLessonKtpInfo(lObj, new Date(yy, mm - 1, dd));
+                    topicStr = ki.ktpEntry ? ki.ktpEntry.topic : '';
+                }
+            }
+            const cfg = getLessonSorConfig(key, topicStr);
+            const maxScoreLabel = cfg.enabled ? `/${cfg.maxScore}` : '';
             if (!recMap) {
                 return { hasData: false, gradedCount: 0, avgGrade: null, foCount: 0, foAvg: null, sorCount: 0, sorAvg: null, absentCount: 0, maxScoreLabel };
             }
@@ -4878,7 +4939,7 @@
                     const cfg = getLessonSorConfig(jKey, ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : '');
                     const maxSc = cfg.maxScore || 20;
                     const clamped = Math.max(0, Math.min(maxSc, num));
-                    state.sorSochConfigs[jKey] = { enabled: true, maxScore: maxSc };
+                    state.sorSochConfigs[jKey] = { enabled: true, kind: cfg.kind === 'SOCH' ? 'SOCH' : 'SOR', maxScore: maxSc };
                     state.journalRecords[jKey][student.id].sorGrade = clamped;
                     return { matched: true, summary: `${student.name}: ${clamped}/${maxSc} (СОР/СОЧ)` };
                 } else {
@@ -7481,8 +7542,11 @@
 
                     const sumHeaders = sumEntries.map(se => {
                         const isSoch = se.kind === 'SOCH';
-                        return `<th class="py-2 px-2 text-center border-l border-zinc-800 min-w-[108px]" title="${escapeHtml(se.topic)}">
-                            <button type="button" onclick="openJournalModal('${se.lessonId}', '${se.dateISO}')" class="text-[11px] font-bold text-amber-300 hover:underline block mx-auto mb-1">${se.dateShort}</button>
+                        return `<th class="py-2 px-2 text-center border-l border-zinc-800 min-w-[116px]" title="${escapeHtml(se.topic)}">
+                            <div class="inline-flex items-center justify-center gap-1 mb-1">
+                                <button type="button" onclick="openJournalModal('${se.lessonId}', '${se.dateISO}')" class="text-[11px] font-bold text-amber-300 hover:underline" title="Открыть журнал за эту дату">${se.dateShort}</button>
+                                <button type="button" onclick="openMoveAssessmentDateModal('${se.jKey}', '${cls}', '${escapeHtml(subj)}', '${se.dateISO}', '${se.kind}', ${se.maxScore})" class="px-1 py-0.5 rounded bg-neutral-900 hover:bg-amber-400 text-zinc-400 hover:text-neutral-950 border border-zinc-700 text-[10px] leading-none transition" title="Перенести дату ${isSoch ? 'СОЧ' : 'СОР'} (обновится и в журнале, и в расписании)">📅</button>
+                            </div>
                             <select onchange="setAssessmentKindFromReport('${se.jKey}', this.value, ${se.maxScore})" class="block mx-auto mb-0.5 rounded px-1.5 py-0.5 text-[10px] font-extrabold outline-none cursor-pointer border ${isSoch ? 'bg-red-950/70 text-red-200 border-red-500/50' : 'bg-amber-950/60 text-amber-300 border-amber-500/40'}" title="Выбрать вид урока">
                                 <option value="SOR" ${se.kind === 'SOR' ? 'selected' : ''} class="bg-neutral-900 text-amber-300">СОР</option>
                                 <option value="SOCH" ${se.kind === 'SOCH' ? 'selected' : ''} class="bg-neutral-900 text-red-300">СОЧ</option>
@@ -7502,7 +7566,7 @@
                             const pct = hasSor && se.maxScore > 0 ? Math.round((r.sorGrade / se.maxScore) * 100) : null;
                             return `<td class="py-1 px-1.5 text-center border-l border-zinc-800/60 tabular-nums">
                                 <div class="inline-flex items-center justify-center gap-1">
-                                    <input type="number" data-col-jkey="${se.jKey}" min="0" max="${se.maxScore}" step="0.5" placeholder="—" value="${hasSor ? r.sorGrade : ''}" onchange="setGradesReportCellScore('${se.jKey}', '${st.id}', ${se.maxScore}, this.value, this, '${cls}', '${escapeHtml(subj)}', ${qNum})" onkeydown="handleGradesReportKeydown(event, this)" class="w-12 px-1 py-0.5 rounded bg-neutral-900 border border-zinc-700 focus:border-amber-400 text-center text-xs font-bold text-white outline-none">
+                                    <input type="number" data-col-jkey="${se.jKey}" min="0" max="${se.maxScore}" step="0.5" placeholder="—" value="${hasSor ? r.sorGrade : ''}" onchange="setGradesReportCellScore('${se.jKey}', '${st.id}', ${se.maxScore}, this.value, this, '${cls}', '${escapeHtml(subj)}', ${qNum}, '${se.kind}')" onkeydown="handleGradesReportKeydown(event, this)" class="w-12 px-1 py-0.5 rounded bg-neutral-900 border border-zinc-700 focus:border-amber-400 text-center text-xs font-bold text-white outline-none">
                                     <span class="rep-cell-pct text-[10px] text-emerald-400 min-w-[26px] text-left">${pct !== null ? `${pct}%` : ''}</span>
                                 </div>
                             </td>`;
@@ -8558,9 +8622,10 @@
             return { allEntries: [...foEntries, ...allSum], sumEntries: allSum, excludedPlanned };
         }
 
-        function setGradesReportCellScore(jKey, studentId, maxScore, rawVal, inputEl, cls, subj, qNum) {
+        function setGradesReportCellScore(jKey, studentId, maxScore, rawVal, inputEl, cls, subj, qNum, kindHint) {
             if (!state.sorSochConfigs[jKey]) {
-                state.sorSochConfigs[jKey] = { enabled: true, maxScore: maxScore || 20 };
+                const resolvedKind = (kindHint === 'SOCH' || kindHint === 'SOR') ? kindHint : 'SOR';
+                state.sorSochConfigs[jKey] = { enabled: true, kind: resolvedKind, maxScore: maxScore || (resolvedKind === 'SOCH' ? 20 : 15) };
             }
             if (!state.journalRecords[jKey]) state.journalRecords[jKey] = {};
             if (!state.journalRecords[jKey][studentId]) {
@@ -8743,6 +8808,113 @@
             renderGradesAndReportsSection();
             const labelMap = { SOR: 'СОР', SOCH: 'СОЧ', FO: 'Обычный урок (ФО)' };
             showToast(`${formatDateShort(dObj)} (${cls}): установлен вид «${labelMap[kind] || kind}»`);
+        }
+
+        function openMoveAssessmentDateModal(oldJKey, cls, subj, oldDateISO, kind, maxScore) {
+            document.getElementById('move-assess-old-jkey').value = oldJKey;
+            document.getElementById('move-assess-class').value = cls;
+            document.getElementById('move-assess-subject').value = subj;
+            document.getElementById('move-assess-old-date').value = oldDateISO;
+            document.getElementById('move-assess-kind').value = kind || 'SOR';
+            document.getElementById('move-assess-max').value = String(maxScore || 15);
+            document.getElementById('move-assess-subtitle').textContent = `${cls} класс • ${subj}`;
+            document.getElementById('move-assess-new-date').value = oldDateISO;
+
+            const recMap = state.journalRecords[oldJKey] || {};
+            const gradedCnt = Object.values(recMap).filter(r => r && typeof r.sorGrade === 'number').length;
+            const [y, m, d] = oldDateISO.split('-').map(Number);
+            const oldShort = formatDateShort(new Date(y, m - 1, d));
+            const kindLabel = kind === 'SOCH' ? 'СОЧ' : 'СОР';
+            document.getElementById('move-assess-info').innerHTML = `
+                <div>Текущая дата: <strong class="text-amber-300">${oldShort}</strong> (<strong class="text-white">${kindLabel}</strong>, макс. ${maxScore} б.)</div>
+                <div class="mt-1">Оценок к переносу: <strong class="text-emerald-400">${gradedCnt}</strong></div>
+            `;
+
+            const modal = document.getElementById('move-assessment-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeMoveAssessmentDateModal() {
+            const modal = document.getElementById('move-assessment-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function saveMoveAssessmentDateForm(e) {
+            e.preventDefault();
+            const oldJKey = document.getElementById('move-assess-old-jkey').value;
+            const cls = document.getElementById('move-assess-class').value;
+            const subj = document.getElementById('move-assess-subject').value;
+            const oldDateISO = document.getElementById('move-assess-old-date').value;
+            const kind = document.getElementById('move-assess-kind').value === 'SOCH' ? 'SOCH' : 'SOR';
+            const maxScore = parseFloat(document.getElementById('move-assess-max').value) || (kind === 'SOCH' ? 20 : 15);
+            const newDateISO = document.getElementById('move-assess-new-date').value;
+
+            if (!newDateISO || newDateISO === oldDateISO) {
+                closeMoveAssessmentDateModal();
+                return;
+            }
+
+            const [ny, nm, nd] = newDateISO.split('-').map(Number);
+            const newDateObj = new Date(ny, nm - 1, nd);
+            const jsD = newDateObj.getDay();
+            if (jsD === 0 || jsD === 6) {
+                showToast('Выберите учебный день (Пн–Пт)');
+                return;
+            }
+
+            const dayLessons = state.lessons.filter(l => l.className === cls && Number(l.day) === jsD);
+            let targetLesson = dayLessons.find(l => getLessonKtpInfo(l, newDateObj).subjectName === subj) || dayLessons[0];
+            if (!targetLesson) {
+                targetLesson = state.lessons.find(l => l.className === cls && getLessonKtpInfo(l, getDateForDayOfWeek(state.selectedMonday, l.day)).subjectName === subj)
+                    || findLessonForClassOnDate(cls, newDateObj);
+            }
+            if (!targetLesson) {
+                showToast(`Не найден урок для класса ${cls}`);
+                return;
+            }
+
+            const newJKey = getJournalKey(newDateISO, targetLesson.id);
+            if (newJKey === oldJKey) {
+                closeMoveAssessmentDateModal();
+                return;
+            }
+
+            if (typeof pushAutoSnapshot === 'function') {
+                pushAutoSnapshot(`Перенос ${kind === 'SOCH' ? 'СОЧ' : 'СОР'} (${cls}) с ${oldDateISO} на ${newDateISO}`);
+            }
+
+            // Переносим только баллы СОР/СОЧ (sorGrade), не трогая ФО и посещаемость старого дня
+            const oldRecMap = state.journalRecords[oldJKey] || {};
+            if (!state.journalRecords[newJKey]) state.journalRecords[newJKey] = {};
+            let movedCount = 0;
+            Object.entries(oldRecMap).forEach(([stId, rec]) => {
+                if (rec && typeof rec.sorGrade === 'number') {
+                    if (!state.journalRecords[newJKey][stId]) {
+                        state.journalRecords[newJKey][stId] = { status: 'present', grade: null, sorGrade: null, comment: '' };
+                    }
+                    state.journalRecords[newJKey][stId].sorGrade = rec.sorGrade;
+                    rec.sorGrade = null;
+                    movedCount++;
+                }
+            });
+
+            // Старую дату помечаем как обычный урок (ФО), чтобы не вернулась из КТП
+            state.sorSochConfigs[oldJKey] = { enabled: false, kind: 'FO', maxScore };
+            // Новую дату помечаем как СОР/СОЧ
+            state.sorSochConfigs[newJKey] = { enabled: true, kind, maxScore };
+
+            saveState();
+            closeMoveAssessmentDateModal();
+            renderGradesAndReportsSection();
+            renderAll();
+            showToast(`${kind === 'SOCH' ? 'СОЧ' : 'СОР'} перенесён на ${formatDateShort(newDateObj)} (перенесено оценок: ${movedCount})`);
         }
 
         function exportFullBackupJson() {
