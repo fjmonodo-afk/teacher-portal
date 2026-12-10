@@ -4216,13 +4216,12 @@
         }
 
         function parseKtpImportRows(rawText) {
-            const lines = String(rawText || '').split(/?
-/).map(l => l.trim()).filter(Boolean);
+            const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
             const rows = [];
             let autoNum = 1;
             for (const line of lines) {
                 let parts = null;
-                if (line.includes('	')) parts = line.split('	').map(x => x.trim());
+                if (line.includes('\t')) parts = line.split('\t').map(x => x.trim());
                 else if (line.includes(';')) parts = line.split(';').map(x => x.trim());
                 else if (line.includes('|')) parts = line.replace(/^\||\|$/g, '').split('|').map(x => x.trim());
 
@@ -4355,8 +4354,7 @@
                 showToast('В этом курсе пока нет строк');
                 return;
             }
-            const tsv = ['№	Дата	Тема урока', ...list.map(r => `${r[0]}	${r[1]}	${r[2]}`)].join('
-');
+            const tsv = ['№\tДата\tТема урока', ...list.map(r => `${r[0]}\t${r[1]}\t${r[2]}`)].join('\n');
             copyTextSafe(tsv);
             showToast(`Скопировано строк КТП: ${list.length} (можно вставить в Excel)`);
         }
@@ -4490,8 +4488,7 @@
             const city = (document.getElementById('prof-city')?.value || '').trim();
             const academicYear = (document.getElementById('prof-academic-year')?.value || '').trim() || '2026–2027';
             const subjRaw = (document.getElementById('prof-subjects')?.value || '').trim();
-            const subjects = subjRaw ? subjRaw.split(/[,;
-]+/).map(s => s.trim()).filter(Boolean) : DEFAULT_PROFILE.subjects;
+            const subjects = subjRaw ? subjRaw.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean) : DEFAULT_PROFILE.subjects;
             const quarters = {};
             for (let q = 1; q <= 4; q++) {
                 const s = document.getElementById(`prof-q${q}-start`)?.value || DEFAULT_PROFILE.quarters[q][0];
@@ -4579,8 +4576,7 @@
                     schoolName: sn || cur.schoolName,
                     city: ct || cur.city,
                     academicYear: yr || cur.academicYear,
-                    subjects: sb ? sb.split(/[,;
-]+/).map(x => x.trim()).filter(Boolean) : cur.subjects
+                    subjects: sb ? sb.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean) : cur.subjects
                 };
                 saveState();
                 applyProfileToUI();
@@ -4601,8 +4597,7 @@
             const rosInp = document.getElementById('onb-class-roster');
             const cls = (clsInp?.value || '').trim().toUpperCase();
             if (!cls) { showToast('Укажите название класса (например, 8А)'); return; }
-            const names = (rosInp?.value || '').split(/?
-/).map(s => s.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean);
+            const names = (rosInp?.value || '').split(/\r?\n/).map(s => s.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean);
             state.rosters[cls] = names.map((name, idx) => ({ id: `${cls}_st_${Date.now()}_${idx}`, name }));
             if (clsInp) clsInp.value = '';
             if (rosInp) rosInp.value = '';
