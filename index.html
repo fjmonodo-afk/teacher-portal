@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Иконки Lucide -->
-    <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" crossorigin="anonymous"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -672,7 +672,7 @@
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Скачать (.doc)</span>
                     </button>
-                    <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 text-xs font-bold inline-flex items-center gap-1 transition">
+                    <button type="button" onclick="printReportPaper('sor-report-paper', document.getElementById('sor-report-modal-title')?.textContent || 'Анализ СОР и СОЧ')" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 text-xs font-bold inline-flex items-center gap-1 transition">
                         <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                         <span>Печать</span>
                     </button>
@@ -711,7 +711,7 @@
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Скачать (.xls)</span>
                     </button>
-                    <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-zinc-200 border border-zinc-700 text-xs font-bold inline-flex items-center gap-1 transition">
+                    <button type="button" onclick="printReportPaper('quality-report-paper', document.getElementById('quality-report-modal-title')?.textContent || 'Отчёт качества знаний')" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-zinc-200 border border-zinc-700 text-xs font-bold inline-flex items-center gap-1 transition">
                         <i data-lucide="printer" class="w-3.5 h-3.5 text-amber-400"></i>
                         <span>Печать</span>
                     </button>
@@ -1418,7 +1418,7 @@
                         </select>
                         <button type="button" onclick="applyBatchFoGrade()" class="px-1.5 py-0.5 rounded bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 font-bold transition" title="Поставить выбранный балл всем присутствующим без оценки">⚡ Всем</button>
                     </div>
-                    <button type="button" id="journal-voice-btn" onclick="toggleVoiceDictation('journal')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500 text-sky-300 hover:text-white border border-sky-500/35 font-semibold transition" title="Голосовой ввод оценок: скажите «Акенова 9, Босиков Н»">🎙 Голос</button>
+                    <button type="button" id="journal-voice-btn" onclick="toggleVoiceDictation('journal')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500 text-sky-300 hover:text-white border border-sky-500/35 font-semibold transition" title="Голосовой ввод оценок: скажите «Иванова 9, Петров Н»">🎙 Голос</button>
                     <button type="button" onclick="markAllStudentsPresent()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 font-semibold transition" title="Отметить всех присутствующими">✓ Все на месте</button>
                     <button type="button" onclick="toggleJournalImportPanel()" class="px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 font-semibold transition" title="Вставить таблицу оценок по датам из Excel / текста">📥 Импорт</button>
                     <button type="button" onclick="swapCurrentDateFoAndSor()" class="px-2.5 py-1 rounded-lg bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/35 font-semibold transition" title="Перенести оценки этой даты между ФО и СОР/СОЧ">⇄ ФО↔СОР</button>
@@ -1434,12 +1434,12 @@
                 </div>
                 <textarea id="journal-import-textarea" rows="4" placeholder="Вариант 1 (таблица из Excel с датами в шапке):
 ФИО	02.12	04.12	07.12
-Акенова Элина	9	8	10
-Босиков Денис	7	Н	8
+Иванова Анна	9	8	10
+Петров Даниил	7	Н	8
 
 Вариант 2 (построчно по датам):
-02.12 Акенова 9, Босиков 7
-04.12 Акенова 8, Босиков Н" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-amber-400 outline-none resize-y"></textarea>
+02.12 Иванова 9, Петров 7
+04.12 Иванова 8, Петров Н" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-amber-400 outline-none resize-y"></textarea>
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                     <span class="text-[11px] text-zinc-400">Автоматически разнесёт оценки и пропуски (Н) по датам для класса <strong id="import-class-label" class="text-amber-300"></strong></span>
                     <button type="button" onclick="runJournalBulkImport()" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold transition">Распределить по датам</button>
@@ -2215,35 +2215,13 @@
         // ==========================================
         // 2. СПИСКИ УЧЕНИКОВ ПО КЛАССАМ
         // ==========================================
+        // Списки учеников не хранятся в открытом коде репозитория (защита персональных данных).
+        // Ваши списки автоматически загружаются из памяти браузера или Google Таблицы.
         const DEFAULT_ROSTERS = {
-            '7Б': [
-                'Акенова Элина', 'Амирова Сати', 'Бабажанова Камила', 'Бабажанова Минсулуу',
-                'Биякмет Анель', 'Босиков Денис', 'Волобуев Дамир', 'Газетдинова Милана',
-                'Дәрібаева Айша Бибі', 'Егорова Виктория', 'Ералы Рамазан', 'Женис Эльнара',
-                'Какалов Артём', 'Канатбекулы Даниел', 'Подлесный Матвей', 'Сарсен Карим',
-                'Сержантова Анастасия', 'Скворцов Артём', 'Тарчуткин Николай', 'Хусамова Мария',
-                'Шмидт Эвелина', 'Шокпытбаев Абылай', 'Юстус София', 'Ясиневич Амелия'
-            ],
-            '6В': [
-                'Арасланова Аделина', 'Бекен Арнұр', 'Глотов Алан', 'Гончаренко Александра',
-                'Горбенко Милана', 'Грундман Дарья', 'Губерт Ульяна', 'Гущина Злата',
-                'Дейс Даниил', 'Кривенко Полина', 'Кузина Ева', 'Лактионова Дамиана',
-                'Лихоненко Арина', 'Малаев Мустафо', 'Мелёшкин Дэн', 'Молева Талина',
-                'Першин Николай', 'Пожарицкий Максим', 'Приб Артур', 'Радоман Дмитрий',
-                'Сагдуллина Милина', 'Ступникова Валерия', 'Сухан Ратмир', 'Чиликина Диана',
-                'Юн Максим'
-            ],
-            '6Г': [
-                'Арықбай Арнад', 'Аубакирова Элиана', 'Бектасова Айлин', 'Белосохова Адэлина',
-                'Гаврилов Александр', 'Геленидзе Татия', 'Жаринов Иван', 'Жомарт Амира',
-                'Ибрагимов Мансур', 'Иванов Матвей', 'Канатбекулы Кайрат', 'Ким Анна',
-                'Ким Кира', 'Мартыненко Мирон', 'Минина Валерия', 'Нәбихан Еділ',
-                'Никитин Максим', 'Тимурова Ясмина', 'Фирсова Светлана', 'Хорошильцев Владлен',
-                'Хорошильцев Давид', 'Шапетов Али', 'Шәмтай Аделина'
-            ],
-            '5В': [
-                'Тятин Александр'
-            ]
+            '7Б': [],
+            '6В': [],
+            '6Г': [],
+            '5В': []
         };
 
         // ==========================================
@@ -2377,6 +2355,7 @@
         }
 
         function loadState() {
+            if (typeof invalidateQuarterCache === 'function') invalidateQuarterCache();
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
@@ -2429,10 +2408,9 @@
 
             state.lessons = deduplicateLessonsList(state.lessons);
 
-            const defaultInit = buildInitialRosters();
-            Object.keys(defaultInit).forEach(cls => {
-                if (!state.rosters[cls] || state.rosters[cls].length === 0) {
-                    state.rosters[cls] = defaultInit[cls];
+            Object.keys(DEFAULT_ROSTERS).forEach(cls => {
+                if (!Array.isArray(state.rosters[cls])) {
+                    state.rosters[cls] = [];
                 }
             });
 
@@ -2528,8 +2506,14 @@
             }
         }
 
+        let _quarterEntriesCache = new Map();
+        function invalidateQuarterCache() {
+            _quarterEntriesCache.clear();
+        }
+
         let _saveStateTimer = null;
         function saveState() {
+            invalidateQuarterCache();
             if (_saveStateTimer) {
                 clearTimeout(_saveStateTimer);
                 _saveStateTimer = null;
@@ -3218,16 +3202,21 @@
                             const needsJFill = isComp && !jStats.hasData;
                             const matData = getLessonMaterials(dateISO, lesson.id);
                             const hasAnyMaterials = hasLessonMaterialsData(matData);
+                            const shiftSumKind = getAssessmentKindForKey(getJournalKey(dateISO, lesson.id), ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : '');
+                            const isShiftSum = shiftSumKind === 'SOR' || shiftSumKind === 'SOCH';
                             tableHtml += `
                                 <div class="rounded-xl border ${style.border} ${style.bg} border-l-4 ${style.accent} p-2.5 mb-1.5 last:mb-0 hover:shadow-md transition ${isComp ? 'opacity-55' : ''}">
                                     <div class="flex items-center justify-between gap-1 mb-1">
-                                        <span class="text-xs font-bold px-2 py-0.5 rounded-md ${style.badgeBg} ${style.badgeText}">${lesson.className}</span>
+                                        <span class="text-xs font-bold px-2 py-0.5 rounded-md ${style.badgeBg} ${style.badgeText}">${escapeHtml(lesson.className)}</span>
                                         <span class="text-xs font-bold text-white tabular-nums">${lesson.start}–${lesson.end}</span>
                                     </div>
-                                    <div class="text-[11px] font-semibold text-zinc-300">${ktpInfo.subjectName}</div>
+                                    <div class="text-[11px] font-semibold text-zinc-300 flex items-center justify-between gap-1">
+                                        <span>${escapeHtml(ktpInfo.subjectName)}</span>
+                                        ${isShiftSum ? `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${shiftSumKind === 'SOCH' ? 'bg-red-600 text-white' : 'bg-amber-500 text-neutral-950'}">${shiftSumKind === 'SOCH' ? 'СОЧ' : 'СОР'}</span>` : ''}
+                                    </div>
                                     ${ktpInfo.ktpEntry ? `
-                                        <div class="text-[11px] text-zinc-200 bg-neutral-950/90 rounded-md p-1.5 mt-1 border border-zinc-800 leading-snug">
-                                            <span class="font-bold text-amber-400">№${ktpInfo.ktpEntry.num}:</span> ${ktpInfo.ktpEntry.topic}
+                                        <div class="text-[11px] text-zinc-200 bg-neutral-950/90 rounded-md p-1.5 mt-1 border ${isShiftSum ? 'border-red-500/40' : 'border-zinc-800'} leading-snug">
+                                            <span class="font-bold text-amber-400">№${ktpInfo.ktpEntry.num}:</span> ${escapeHtml(ktpInfo.ktpEntry.topic)}
                                         </div>
                                     ` : ''}
                                     ${matData.homework ? `
@@ -3475,6 +3464,15 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         }
+
+        function escapeJsArg(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/\\/g, '\\\\')
+                .replace(/'/g, "\\'")
+                .replace(/"/g, '&quot;')
+                .replace(/\r?\n/g, ' ');
+        }
         // ==========================================
         // 9. МОДАЛЬНОЕ ОКНО: РЕДАКТИРОВАНИЕ / ДОБАВЛЕНИЕ УРОКА
         // ==========================================
@@ -3599,8 +3597,9 @@
                 }
                 showToast('Урок обновлён');
             } else {
+                const newId = `custom-${Date.now()}`;
                 const newLesson = {
-                    id: `custom-${Date.now()}`,
+                    id: newId,
                     day,
                     shift,
                     number,
@@ -3608,14 +3607,20 @@
                     end,
                     className,
                     subject,
-                    note,
-                    completed
+                    note: repeatNote ? note : '',
+                    completed: false
                 };
                 const dupExists = state.lessons.some(l => Number(l.day) === day && l.start === start && (l.className || '').toUpperCase() === className);
                 if (dupExists) {
                     showToast('Такой урок в это время уже есть в расписании');
                 } else {
                     state.lessons.push(newLesson);
+                    if (!repeatNote && note) {
+                        state.lessonNotesByDate[getMaterialsKey(dateISOForNote, newId)] = note;
+                    }
+                    if (completed) {
+                        setLessonCompletedForDate(newId, dateISOForNote, true);
+                    }
                     showToast('Новый урок добавлен');
                 }
             }
@@ -4282,11 +4287,6 @@
             return res;
         }
 
-        function getStudentOverallAverage(className, studentId) {
-            const map = computeClassFoAveragesMap(className);
-            return map[studentId] || null;
-        }
-
         function updateJournalHeaderSummary() {
             const ctx = state.activeJournalContext;
             if (!ctx) return;
@@ -4669,7 +4669,7 @@
         let assistantHistory = [
             {
                 role: 'bot',
-                text: 'Здравствуйте, Руслан Витальевич! Я умею работать с расписанием, журналом, заданиями и таблицами оценок по датам (текстом и по фото):\n• Таблица из Excel / Кунделик: вставьте прямо сюда с датами в шапке — разнесу оценки по всем датам!\n• Построчно: «7Б оценки:\n02.12 Акенова 9, Босиков 8\n04.12 Акенова 10, Волобуев Н»\n• Задание: «В понедельник 7Б задание в журнал: § 14, упр. 112»\n• Очистка: «Очисти журнал 07.12.2026 7Б»\n• Или прикрепите фото журнала / тетради (Ctrl+V).'
+                text: 'Здравствуйте, Руслан Витальевич! Я умею работать с расписанием, журналом, заданиями и таблицами оценок по датам (текстом и по фото):\n• Таблица из Excel / Кунделик: вставьте прямо сюда с датами в шапке — разнесу оценки по всем датам!\n• Построчно: «7Б оценки:\n02.12 Иванова 9, Петров 8\n04.12 Иванова 10, Смирнов Н»\n• Задание: «В понедельник 7Б задание в журнал: § 14, упр. 112»\n• Очистка: «Очисти журнал 07.12.2026 7Б»\n• Или прикрепите фото журнала / тетради (Ctrl+V).'
             }
         ];
         let assistantPendingImages = [];
@@ -5080,7 +5080,7 @@
             if (/[,;\n]/.test(cleanedPayload)) {
                 return cleanedPayload.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
             }
-            // Если разделителей нет, но несколько пар вида "Акенова 9 Босиков 8 Волобуев Н"
+            // Если разделителей нет, но несколько пар вида "Иванова 9 Петров 8 Смирнов Н"
             const multiRegex = /([А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ.\s]+?)\s*[-–—:=]?\s*(\d+(?:[.,]\d+)?|н\/б|н|оп\.?|опозд)(?:\s*\([^)]+\))?(?=\s+[А-ЯЁа-яёA-Za-zӘІҢҒҮҰҚӨҺәіңғүұқөһ]|$)/gi;
             const matches = [];
             let m;
@@ -5187,7 +5187,7 @@
                 }
             }
 
-            // Ищем двоеточие только после заголовка (не внутри "Акенова: 9")
+            // Ищем двоеточие только после заголовка (не внутри "Иванова: 9")
             let payload = '';
             const firstColonIdx = text.indexOf(':');
             if (firstColonIdx !== -1 && isHeaderColon(text, firstColonIdx)) {
@@ -5305,7 +5305,7 @@
             }
 
             if (!payload) {
-                return { handled: true, ok: false, reply: 'Напишите текст задания, оценки или заметки (например: «08.12 7Б оценки: Акенова 9, Босиков Н»).' };
+                return { handled: true, ok: false, reply: 'Напишите текст задания, оценки или заметки (например: «08.12 7Б оценки: Иванова 9, Петров Н»).' };
             }
 
             // 1) Домашнее задание / Задание в урок и журнал
@@ -5458,7 +5458,7 @@
                 }
             }
 
-            // 3) Однострочный ввод с несколькими датами через ";" (например: "7Б 02.12 Акенова 8; 04.12 Босиков 9")
+            // 3) Однострочный ввод с несколькими датами через ";" (например: "7Б 02.12 Иванова 8; 04.12 Петров 9")
             if (val.includes(';')) {
                 const segs = val.split(';').map(s => s.trim()).filter(Boolean);
                 if (segs.filter(s => parseRussianDateFromText(s)).length >= 2) {
@@ -5537,8 +5537,8 @@
                 'КРИТИЧЕСКИ ВАЖНО ПРО ДАТЫ:',
                 '1) Если на фото или в тексте таблица журнала с несколькими столбцами дат (например 02.12, 04.12, 07.12, 09.12), прочитай КАЖДЫЙ столбец отдельно и НИКОГДА не сваливай все оценки в одну дату!',
                 '2) Для КАЖДОЙ даты выведи свою отдельную строку БЕЗ маркеров списка и БЕЗ звёздочек строго в формате:',
-                'КОМАНДА: 02.12.2026 7Б оценки: Акенова 8, Босиков Н',
-                'КОМАНДА: 04.12.2026 7Б оценки: Акенова 9, Волобуев 10',
+                'КОМАНДА: 02.12.2026 7Б оценки: Иванова 8, Петров Н',
+                'КОМАНДА: 04.12.2026 7Б оценки: Иванова 9, Смирнов 10',
                 '3) Если нужно внести задание или заметку:',
                 'КОМАНДА: 08.12.2026 7Б задание в журнал: текст задания',
                 'КОМАНДА: 09.12.2026 6В заметка: текст заметки',
@@ -5557,11 +5557,12 @@
 
             let botReply = '';
             let replyLinks = [];
+            if (!requireCloudCredentials()) { assistantPendingImages = []; renderAssistantAttachmentsBar(); return; }
             try {
-                const resp = await fetch(CLOUD_API_URL, {
+                const resp = await fetch(getCloudApiUrl(), {
                     method: 'POST',
                     body: JSON.stringify({
-                        token: CLOUD_TOKEN,
+                        token: getCloudToken(),
                         action: 'ai',
                         systemPrompt: sysPrompt,
                         contents: [{ role: 'user', parts }]
@@ -6258,11 +6259,12 @@
                     };
                 });
 
+            if (!requireCloudCredentials()) return 'Укажите URL и токен в настройках облака (🔑), чтобы подключить ИИ-методиста.';
             try {
-                const response = await fetch(CLOUD_API_URL, {
+                const response = await fetch(getCloudApiUrl(), {
                     method: 'POST',
                     body: JSON.stringify({
-                        token: CLOUD_TOKEN,
+                        token: getCloudToken(),
                         action: 'ai',
                         systemPrompt,
                         contents
@@ -6459,15 +6461,15 @@
             if (lbl) lbl.textContent = 'Сжимаю итог...';
 
             let summaryText = '';
-            try {
+            if (hasCloudCredentials()) try {
                 const dialogText = meaningfulMsgs
                     .slice(-10)
                     .map(m => `${m.role === 'user' ? 'Учитель' : 'Методист'}: ${m.text}`)
                     .join('\n\n');
-                const response = await fetch(CLOUD_API_URL, {
+                const response = await fetch(getCloudApiUrl(), {
                     method: 'POST',
                     body: JSON.stringify({
-                        token: CLOUD_TOKEN,
+                        token: getCloudToken(),
                         action: 'ai',
                         systemPrompt: 'Ты педагогический методист. Сожми диалог в 3 очень коротких тезиса (без заголовков, только пункты через «•»): 1) что удалось, 2) где возникли трудности, 3) что учесть на следующем уроке. Максимум 380 символов.',
                         contents: [{ role: 'user', parts: [{ text: dialogText }] }]
@@ -6908,6 +6910,10 @@
         }
 
         function computeQuarterEntries(className, qNum, subjectFilter) {
+            const cacheKey = `${className}__${Number(qNum)}__${subjectFilter || '*'}`;
+            if (_quarterEntriesCache.has(cacheKey)) {
+                return _quarterEntriesCache.get(cacheKey);
+            }
             const [qStart, qEnd] = getQuarterBounds(qNum);
             const entries = [];
             const lessonById = {};
@@ -6922,7 +6928,11 @@
                 const dObj = new Date(y, m - 1, d);
                 if (dObj < qStart || dObj > qEnd) return;
                 const ktpInfo = getLessonKtpInfo(lesson, dObj);
-                if (subjectFilter && ktpInfo.subjectName !== subjectFilter) return;
+                const rawCfg = state.sorSochConfigs[jKey];
+                const sorSubject = (rawCfg && rawCfg.subjectName) ? rawCfg.subjectName : ktpInfo.subjectName;
+                const foMatches = !subjectFilter || ktpInfo.subjectName === subjectFilter;
+                const sorMatches = !subjectFilter || sorSubject === subjectFilter;
+                if (!foMatches && !sorMatches) return;
 
                 const topic = ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : ktpInfo.subjectName;
                 const cfg = getLessonSorConfig(jKey, topic);
@@ -6931,7 +6941,7 @@
                 const hasSor = vals.some(r => r && typeof r.sorGrade === 'number');
 
                 // ФО (1–10) всегда идёт отдельной записью kind='FO' и читает только r.grade
-                if (hasFoOrAtt) {
+                if (hasFoOrAtt && foMatches) {
                     entries.push({
                         jKey,
                         dateISO,
@@ -6946,7 +6956,7 @@
 
                 // СОР / СОЧ идёт отдельной записью и читает только r.sorGrade (если урок не помечен как обычный ФО)
                 const cfgKind = getAssessmentKindForKey(jKey, topic);
-                if (hasSor && cfgKind !== 'FO') {
+                if (hasSor && cfgKind !== 'FO' && sorMatches) {
                     const sumKind = cfgKind === 'SOCH' ? 'SOCH' : 'SOR';
                     entries.push({
                         jKey,
@@ -6961,6 +6971,7 @@
                 }
             });
             entries.sort((a, b) => a.dateISO.localeCompare(b.dateISO) || (a.kind === 'FO' ? -1 : 1));
+            _quarterEntriesCache.set(cacheKey, entries);
             return entries;
         }
 
@@ -7352,13 +7363,50 @@
             updateBoardTimerUI();
         }
 
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                const bm = document.getElementById('board-mode-modal');
-                if (bm && !bm.classList.contains('hidden')) closeBoardMode();
-                const sc = document.getElementById('student-card-modal');
-                if (sc && !sc.classList.contains('hidden')) closeStudentCardModal();
+        function printReportPaper(paperId, docTitle) {
+            const el = document.getElementById(paperId);
+            if (!el) return;
+            const win = window.open('', '_blank');
+            if (!win) {
+                window.print();
+                return;
             }
+            win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${escapeHtml(docTitle || 'Отчёт')}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Times New Roman',serif;font-size:12pt;color:#000;background:#fff;line-height:1.45;}table{border-collapse:collapse;width:100%;margin:10px 0;}th,td{border:1px solid #333;padding:5px 7px;font-size:10.5pt;}h2,h3{margin:8px 0;}.no-print{display:none!important;}</style></head><body>${el.innerHTML}<script>window.onload=function(){setTimeout(function(){window.print();},200);};<\/script></body></html>`);
+            win.document.close();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const modalClosers = [
+                ['board-mode-modal', closeBoardMode],
+                ['cloud-auth-modal', closeCloudAuthModal],
+                ['cloud-conflict-modal', closeCloudConflictModal],
+                ['snapshots-modal', closeSnapshotsModal],
+                ['move-assessment-modal', closeMoveAssessmentDateModal],
+                ['add-assessment-modal', closeAddAssessmentModal],
+                ['sor-report-modal', closeSorReportModal],
+                ['quality-report-modal', closeQualitySummaryReportModal],
+                ['annual-grades-modal', closeAnnualGradesModal],
+                ['student-card-modal', closeStudentCardModal],
+                ['ktp-offset-modal', closeKtpOffsetModal],
+                ['journal-modal', closeJournalModal],
+                ['materials-modal', closeMaterialsModal],
+                ['lesson-modal', closeLessonModal],
+                ['ktp-browser-modal', closeKtpBrowserModal],
+                ['drive-file-modal', closeAddDriveFileModal],
+                ['ai-source-modal', closeAddSourceModal],
+                ['install-app-modal', closeInstallAppModal],
+                ['reset-modal', closeResetModal]
+            ];
+            for (const [id, fn] of modalClosers) {
+                const m = document.getElementById(id);
+                if (m && !m.classList.contains('hidden')) {
+                    if (typeof fn === 'function') fn();
+                    return;
+                }
+            }
+            const dm = document.getElementById('drive-modal');
+            if (dm && dm.classList.contains('open')) dm.classList.remove('open');
         });
 
 
@@ -7546,7 +7594,7 @@
                         return `<th class="py-2 px-2 text-center border-l border-zinc-800 min-w-[116px]" title="${escapeHtml(se.topic)}">
                             <div class="inline-flex items-center justify-center gap-1 mb-1">
                                 <button type="button" onclick="openJournalModal('${se.lessonId}', '${se.dateISO}')" class="text-[11px] font-bold text-amber-300 hover:underline" title="Открыть журнал за эту дату">${se.dateShort}</button>
-                                <button type="button" onclick="openMoveAssessmentDateModal('${se.jKey}', '${cls}', '${escapeHtml(subj)}', '${se.dateISO}', '${se.kind}', ${se.maxScore})" class="px-1 py-0.5 rounded bg-neutral-900 hover:bg-amber-400 text-zinc-400 hover:text-neutral-950 border border-zinc-700 text-[10px] leading-none transition" title="Перенести дату ${isSoch ? 'СОЧ' : 'СОР'} (обновится и в журнале, и в расписании)">📅</button>
+                                <button type="button" onclick="openMoveAssessmentDateModal('${escapeJsArg(se.jKey)}', '${escapeJsArg(cls)}', '${escapeJsArg(subj)}', '${se.dateISO}', '${se.kind}', ${se.maxScore})" class="px-1 py-0.5 rounded bg-neutral-900 hover:bg-amber-400 text-zinc-400 hover:text-neutral-950 border border-zinc-700 text-[10px] leading-none transition" title="Перенести дату ${isSoch ? 'СОЧ' : 'СОР'} (обновится и в журнале, и в расписании)">📅</button>
                             </div>
                             <select onchange="setAssessmentKindFromReport('${se.jKey}', this.value, ${se.maxScore})" class="block mx-auto mb-0.5 rounded px-1.5 py-0.5 text-[10px] font-extrabold outline-none cursor-pointer border ${isSoch ? 'bg-red-950/70 text-red-200 border-red-500/50' : 'bg-amber-950/60 text-amber-300 border-amber-500/40'}" title="Выбрать вид урока">
                                 <option value="SOR" ${se.kind === 'SOR' ? 'selected' : ''} class="bg-neutral-900 text-amber-300">СОР</option>
@@ -7567,7 +7615,7 @@
                             const pct = hasSor && se.maxScore > 0 ? Math.round((r.sorGrade / se.maxScore) * 100) : null;
                             return `<td class="py-1 px-1.5 text-center border-l border-zinc-800/60 tabular-nums">
                                 <div class="inline-flex items-center justify-center gap-1">
-                                    <input type="number" data-col-jkey="${se.jKey}" min="0" max="${se.maxScore}" step="0.5" placeholder="—" value="${hasSor ? r.sorGrade : ''}" onchange="setGradesReportCellScore('${se.jKey}', '${st.id}', ${se.maxScore}, this.value, this, '${cls}', '${escapeHtml(subj)}', ${qNum}, '${se.kind}')" onkeydown="handleGradesReportKeydown(event, this)" class="w-12 px-1 py-0.5 rounded bg-neutral-900 border border-zinc-700 focus:border-amber-400 text-center text-xs font-bold text-white outline-none">
+                                    <input type="number" data-col-jkey="${se.jKey}" min="0" max="${se.maxScore}" step="0.5" placeholder="—" value="${hasSor ? r.sorGrade : ''}" onchange="setGradesReportCellScore('${escapeJsArg(se.jKey)}', '${escapeJsArg(st.id)}', ${se.maxScore}, this.value, this, '${escapeJsArg(cls)}', '${escapeJsArg(subj)}', ${qNum}, '${se.kind}')" onkeydown="handleGradesReportKeydown(event, this)" class="w-12 px-1 py-0.5 rounded bg-neutral-900 border border-zinc-700 focus:border-amber-400 text-center text-xs font-bold text-white outline-none">
                                     <span class="rep-cell-pct text-[10px] text-emerald-400 min-w-[26px] text-left">${pct !== null ? `${pct}%` : ''}</span>
                                 </div>
                             </td>`;
@@ -7607,7 +7655,7 @@
                                     <span class="text-[11px] text-zinc-400">• ${qNum} четверть • СОР/СОЧ по КТП: ${sumEntries.length} (баллы можно вводить прямо в ячейки)</span>
                                 </div>
                                 <div class="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-                                    <button type="button" onclick="openAddAssessmentModal('${cls}', '${escapeHtml(subj)}', ${qNum})" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-emerald-300 border border-emerald-500/35 text-xs font-bold inline-flex items-center gap-1 transition" title="Добавить дату как СОР/СОЧ или поменять вид урока">
+                                    <button type="button" onclick="openAddAssessmentModal('${escapeJsArg(cls)}', '${escapeJsArg(subj)}', ${qNum})" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-emerald-300 border border-emerald-500/35 text-xs font-bold inline-flex items-center gap-1 transition" title="Добавить дату как СОР/СОЧ или поменять вид урока">
                                         <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
                                         <span>+ Вид урока</span>
                                     </button>
@@ -7617,7 +7665,7 @@
                                             <span>Журнал</span>
                                         </button>
                                     ` : ''}
-                                    <button type="button" onclick="openSorAnalysisReportModal('${cls}', '${escapeHtml(subj)}', ${qNum})" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 transition">
+                                    <button type="button" onclick="openSorAnalysisReportModal('${escapeJsArg(cls)}', '${escapeJsArg(subj)}', ${qNum})" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 transition">
                                         <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
                                         <span>Сформировать отчёт</span>
                                     </button>
@@ -7968,11 +8016,12 @@
 • ...
 Пиши по-русски, конкретно под предмет "${subjectName}", без лишних вступлений.`;
 
+            if (!requireCloudCredentials()) return;
             try {
-                const response = await fetch(CLOUD_API_URL, {
+                const response = await fetch(getCloudApiUrl(), {
                     method: 'POST',
                     body: JSON.stringify({
-                        token: CLOUD_TOKEN,
+                        token: getCloudToken(),
                         action: 'ai',
                         systemPrompt: 'Ты опытный завуч и методист русского языка и литературы в школе Казахстана. Пиши чёткие, грамотные формулировки для отчёта по итогам СОР и СОЧ.',
                         contents: [{ role: 'user', parts: [{ text: prompt }] }]
@@ -8072,7 +8121,8 @@
                         }
                     });
 
-                    if (cls === '5В') homeCnt++;
+                    const isHomeClass = state.lessons.some(l => l.className === cls && l.shift === 'home');
+                    if (isHomeClass) homeCnt++;
 
                     if (marks.length === 0) {
                         if (hasAnyRecord && absentCount >= 3) neatt++;
@@ -8089,7 +8139,9 @@
                     else neusp++;
                 });
 
-                const kachPct = total > 0 ? Number((((otlich + khorosh) / total) * 100).toFixed(2)) : 0;
+                const evaluatedCnt = otlich + khorosh + troechn + neusp;
+                const denom = evaluatedCnt > 0 ? evaluatedCnt : total;
+                const kachPct = denom > 0 ? Number((((otlich + khorosh) / denom) * 100).toFixed(2)) : 0;
                 const gradeMatch = cls.match(/^(\d+)/);
                 const parallelKey = gradeMatch ? `${gradeMatch[1]} классы` : 'Прочие';
 
@@ -8548,7 +8600,8 @@
                 const dObj = new Date(y, m - 1, d);
                 if (dObj < qStart || dObj > qEnd) return;
                 const ktpInfo = getLessonKtpInfo(lesson, dObj);
-                if (subjectName && ktpInfo.subjectName !== subjectName) return;
+                const effSubj = cfg.subjectName || ktpInfo.subjectName;
+                if (subjectName && effSubj !== subjectName) return;
 
                 const topic = ktpInfo.ktpEntry ? ktpInfo.ktpEntry.topic : ktpInfo.subjectName;
                 const kind = cfg.kind === 'SOCH' ? 'SOCH' : (cfg.kind === 'SOR' ? 'SOR' : (/СОЧ/i.test(topic) ? 'SOCH' : 'SOR'));
@@ -8644,6 +8697,7 @@
                 state.journalRecords[jKey][studentId].status = 'present';
                 state.journalRecords[jKey][studentId].sorGrade = num;
             }
+            invalidateQuarterCache();
             saveStateDebounced(250);
 
             // Точечное обновление % и итогов строки без перерисовки всей таблицы (фокус не теряется!)
@@ -8698,7 +8752,7 @@
                 return;
             }
             const cur = state.sorSochConfigs[jKey] || {};
-            state.sorSochConfigs[jKey] = { enabled: true, maxScore: num, kind: cur.kind === 'SOCH' ? 'SOCH' : (cur.kind || 'SOR') };
+            state.sorSochConfigs[jKey] = { ...cur, enabled: true, maxScore: num, kind: cur.kind === 'SOCH' ? 'SOCH' : (cur.kind || 'SOR') };
             saveState();
             renderGradesAndReportsSection();
             showToast(`Макс. балл обновлён: ${num}`);
@@ -8707,14 +8761,14 @@
         function setAssessmentKindFromReport(jKey, newKind, currentMax = 15) {
             const cur = state.sorSochConfigs[jKey] || {};
             if (newKind === 'FO') {
-                state.sorSochConfigs[jKey] = { enabled: false, kind: 'FO', maxScore: cur.maxScore || currentMax || 15 };
+                state.sorSochConfigs[jKey] = { ...cur, enabled: false, kind: 'FO', maxScore: cur.maxScore || currentMax || 15 };
                 saveState();
                 renderGradesAndReportsSection();
                 showToast('Урок помечен как обычный (ФО) и убран из СОР/СОЧ');
             } else {
                 const validKind = newKind === 'SOCH' ? 'SOCH' : 'SOR';
                 const defMax = cur.maxScore || currentMax || (validKind === 'SOCH' ? 20 : 15);
-                state.sorSochConfigs[jKey] = { enabled: true, kind: validKind, maxScore: defMax };
+                state.sorSochConfigs[jKey] = { ...cur, enabled: true, kind: validKind, maxScore: defMax };
                 saveState();
                 renderGradesAndReportsSection();
                 showToast(`Вид урока изменён: ${validKind === 'SOCH' ? 'СОЧ' : 'СОР'}`);
@@ -8802,7 +8856,8 @@
             state.sorSochConfigs[jKey] = {
                 enabled: kind !== 'FO',
                 kind,
-                maxScore: kind === 'FO' ? 10 : maxScore
+                maxScore: kind === 'FO' ? 10 : maxScore,
+                subjectName: subj
             };
             saveState();
             closeAddAssessmentModal();
@@ -8907,9 +8962,9 @@
             });
 
             // Старую дату помечаем как обычный урок (ФО), чтобы не вернулась из КТП
-            state.sorSochConfigs[oldJKey] = { enabled: false, kind: 'FO', maxScore };
-            // Новую дату помечаем как СОР/СОЧ
-            state.sorSochConfigs[newJKey] = { enabled: true, kind, maxScore };
+            state.sorSochConfigs[oldJKey] = { enabled: false, kind: 'FO', maxScore, subjectName: subj };
+            // Новую дату помечаем как СОР/СОЧ с сохранением предмета (не пропадёт при переносе на другой день недели!)
+            state.sorSochConfigs[newJKey] = { enabled: true, kind, maxScore, subjectName: subj };
 
             saveState();
             closeMoveAssessmentDateModal();
@@ -9066,7 +9121,7 @@
 
             _quickCommentTargetStId = studentId;
             chipsBox.innerHTML = QUICK_COMMENT_CHIPS.map(txt => `
-                <button type="button" onclick="applyQuickCommentChip('${escapeHtml(txt)}')" class="text-[11px] px-2 py-1 rounded-lg bg-neutral-950 hover:bg-amber-400 text-zinc-200 hover:text-neutral-950 border border-zinc-800 font-medium transition">${escapeHtml(txt)}</button>
+                <button type="button" onclick="applyQuickCommentChip('${escapeJsArg(txt)}')" class="text-[11px] px-2 py-1 rounded-lg bg-neutral-950 hover:bg-amber-400 text-zinc-200 hover:text-neutral-950 border border-zinc-800 font-medium transition">${escapeHtml(txt)}</button>
             `).join('') + `<button type="button" onclick="applyQuickCommentChip('')" class="text-[11px] px-2 py-1 rounded-lg bg-red-950/60 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-semibold transition">Очистить</button>`;
 
             const rect = btnEl.getBoundingClientRect();
@@ -9389,11 +9444,12 @@
                 '(1 строка: что подготовить к уроку)'
             ].filter(Boolean).join('\n');
 
+            if (!requireCloudCredentials()) return;
             try {
-                const resp = await fetch(CLOUD_API_URL, {
+                const resp = await fetch(getCloudApiUrl(), {
                     method: 'POST',
                     body: JSON.stringify({
-                        token: CLOUD_TOKEN,
+                        token: getCloudToken(),
                         action: 'ai',
                         systemPrompt: 'Ты опытный методист по русскому языку и литературе в школе Казахстана. Пиши конкретно, без воды, готово к уроку.',
                         contents: [{ role: 'user', parts: [{ text: promptText }] }]
@@ -9867,7 +9923,10 @@
             if (!box) return;
             const qNum = state.reportsQuarter || 2;
             const subjFilter = document.getElementById('reports-subject-filter')?.value || 'ALL';
-            const classes = ['7Б', '6В', '6Г', '5В'];
+            const classes = Array.from(new Set([
+                ...Object.keys(state.rosters || {}),
+                ...(state.lessons || []).map(l => l.className).filter(Boolean)
+            ]));
 
             const lowRisk = [];
             const highAbsences = [];
@@ -9875,9 +9934,7 @@
 
             classes.forEach(cls => {
                 const students = state.rosters[cls] || [];
-                const subjects = cls === '5В'
-                    ? ['Русский язык', 'Чтение и развитие речи']
-                    : ['Русский язык', 'Русская литература'];
+                const subjects = getSubjectsForClass(cls);
                 const activeSubjs = subjFilter === 'ALL' ? subjects : subjects.filter(s => s === subjFilter);
 
                 activeSubjs.forEach(subj => {
@@ -10082,7 +10139,7 @@
             const qNum = state.reportsQuarter || 2;
             const [qStart, qEnd] = getQuarterBounds(qNum);
             const students = state.rosters['5В'] || [];
-            const studentName = students[0]?.name || 'Тятин Александр';
+            const studentName = students[0]?.name || 'Ученик 5В (надомное обучение)';
             const studentId = students[0]?.id || '5В_init_0';
 
             const homeLessons = state.lessons.filter(l => (l.className || '').toUpperCase() === '5В' || l.shift === 'home');
@@ -10347,6 +10404,50 @@
   .drive-item:hover { background: #f8fafc; }
 </style>
 
+<!-- Модальное окно: Подключение к облаку (URL скрипта и секретный токен хранятся только локально) -->
+<div id="cloud-auth-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100005] hidden items-center justify-center p-4 no-print">
+  <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/40 w-full max-w-lg overflow-hidden text-zinc-100">
+    <div class="px-5 py-4 border-b border-zinc-800 bg-neutral-950 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-amber-400/15 border border-amber-400/35 p-2 rounded-xl text-amber-400">
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Подключение к личному облаку</h3>
+          <p class="text-[11px] text-zinc-400">Ключи хранятся только в памяти этого браузера и не публикуются в коде</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeCloudAuthModal()" class="text-zinc-400 hover:text-amber-400 p-1 rounded-lg transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <form onsubmit="saveCloudAuthForm(event)" class="p-5 space-y-4">
+      <div>
+        <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">URL веб-приложения Google Apps Script</label>
+        <input type="url" id="cloud-cfg-url" required placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-xs sm:text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+      </div>
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="block text-xs font-semibold text-zinc-400 uppercase">Секретный токен доступа (TOKEN из Код.gs)</label>
+          <button type="button" onclick="toggleCloudTokenVisibility()" class="text-[11px] text-amber-300 hover:underline">Показать / скрыть</button>
+        </div>
+        <input type="password" id="cloud-cfg-token" required autocomplete="off" placeholder="Введите ваш секретный токен..." class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-amber-300 font-mono px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+      </div>
+      <div id="cloud-auth-test-status" class="hidden text-xs rounded-xl px-3 py-2 border"></div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800 flex-wrap">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="testCloudAuthConnection()" class="px-3 py-2 rounded-xl text-xs font-bold bg-neutral-800 hover:bg-neutral-700 text-emerald-300 border border-emerald-500/35 transition">Проверить связь</button>
+          <button type="button" onclick="clearCloudAuthCredentials()" class="px-3 py-2 rounded-xl text-xs font-semibold text-red-400 hover:bg-red-950/50 transition" title="Выйти на чужом компьютере">Выйти</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeCloudAuthModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:bg-neutral-800 transition">Отмена</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-300 text-neutral-950 transition">Сохранить доступ</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="cloud-wrap" class="no-print">
   <div id="cloud-panel">
     <button class="btn-save" onclick="cloudSave()">☁️ Сохранить в облако</button>
@@ -10362,6 +10463,7 @@
       <input type="file" id="backup-json-file" accept=".json" style="display:none;" onchange="importFullBackupJson(this)">
     </div>
     <button type="button" onclick="openSnapshotsModal()" style="background:#334155;color:#fbbf24;text-align:center;font-size:11px;padding:6px 8px;" title="История локальных снимков и откат (Ctrl+Z)">⏪ Откат / История версий</button>
+    <button type="button" onclick="openCloudAuthModal()" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;text-align:center;font-size:11px;padding:6px 8px;" title="Указать URL Apps Script и секретный токен">🔑 Настройки доступа / Выход</button>
     <div id="cloud-storage-meter" style="font-size:10px;color:#94a3b8;text-align:center;">Память: ...</div>
     <div id="cloud-status">Готово</div>
   </div>
@@ -10385,9 +10487,96 @@
 </div>
 
 <script>
-  const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzyGwbBVvnPvr9YcFd0yPrarWncawNAUlxU83KeJyHOsMkpaLj1YVzIyjjLorob7zMp/exec';
-  const CLOUD_TOKEN = 'teacher-portal-2026';
+  const CLOUD_API_URL_KEY = 'portal_cloud_api_url_v1';
+  const CLOUD_TOKEN_KEY = 'portal_cloud_token_v1';
   let cachedDriveFolders = [];
+
+  function getCloudApiUrl() {
+    return (localStorage.getItem(CLOUD_API_URL_KEY) || '').trim();
+  }
+  function getCloudToken() {
+    return (localStorage.getItem(CLOUD_TOKEN_KEY) || '').trim();
+  }
+  function hasCloudCredentials() {
+    return Boolean(getCloudApiUrl() && getCloudToken());
+  }
+  function requireCloudCredentials(silent = false) {
+    if (hasCloudCredentials()) return true;
+    if (!silent) {
+      openCloudAuthModal();
+      showToast('🔑 Укажите URL скрипта и секретный токен для работы с облаком и ИИ');
+    }
+    return false;
+  }
+
+  function openCloudAuthModal() {
+    const uInp = document.getElementById('cloud-cfg-url');
+    const tInp = document.getElementById('cloud-cfg-token');
+    const st = document.getElementById('cloud-auth-test-status');
+    if (uInp) uInp.value = getCloudApiUrl();
+    if (tInp) { tInp.value = getCloudToken(); tInp.type = 'password'; }
+    if (st) st.classList.add('hidden');
+    const m = document.getElementById('cloud-auth-modal');
+    if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    if (window.lucide) lucide.createIcons();
+  }
+  function closeCloudAuthModal() {
+    const m = document.getElementById('cloud-auth-modal');
+    if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+  }
+  function toggleCloudTokenVisibility() {
+    const tInp = document.getElementById('cloud-cfg-token');
+    if (tInp) tInp.type = tInp.type === 'password' ? 'text' : 'password';
+  }
+  async function testCloudAuthConnection() {
+    const url = (document.getElementById('cloud-cfg-url')?.value || '').trim();
+    const tok = (document.getElementById('cloud-cfg-token')?.value || '').trim();
+    const st = document.getElementById('cloud-auth-test-status');
+    if (!st) return;
+    if (!url || !tok) {
+      st.textContent = 'Заполните оба поля: URL и токен.';
+      st.className = 'text-xs rounded-xl px-3 py-2 border border-red-500/40 bg-red-950/40 text-red-200';
+      return;
+    }
+    st.textContent = 'Проверяю соединение с Google Apps Script...';
+    st.className = 'text-xs rounded-xl px-3 py-2 border border-amber-400/40 bg-amber-950/30 text-amber-200';
+    try {
+      const res = await fetchWithTimeout(`${url}?action=meta&token=${encodeURIComponent(tok)}`, {}, 10000);
+      const json = await res.json();
+      if (json && json.ok) {
+        const dt = json.updatedAt ? ` (последнее сохр.: ${new Date(json.updatedAt).toLocaleString('ru-RU')})` : '';
+        st.textContent = '✅ Связь установлена! Токен принят' + dt;
+        st.className = 'text-xs rounded-xl px-3 py-2 border border-emerald-500/40 bg-emerald-950/40 text-emerald-200';
+      } else {
+        st.textContent = '❌ Ошибка: ' + (json?.error || 'Неверный токен');
+        st.className = 'text-xs rounded-xl px-3 py-2 border border-red-500/40 bg-red-950/40 text-red-200';
+      }
+    } catch (err) {
+      st.textContent = '❌ Нет ответа: ' + (err.name === 'AbortError' ? 'Таймаут' : err.message);
+      st.className = 'text-xs rounded-xl px-3 py-2 border border-red-500/40 bg-red-950/40 text-red-200';
+    }
+  }
+  function saveCloudAuthForm(e) {
+    e.preventDefault();
+    const url = (document.getElementById('cloud-cfg-url')?.value || '').trim();
+    const tok = (document.getElementById('cloud-cfg-token')?.value || '').trim();
+    if (!url || !tok) return;
+    localStorage.setItem(CLOUD_API_URL_KEY, url);
+    localStorage.setItem(CLOUD_TOKEN_KEY, tok);
+    closeCloudAuthModal();
+    setCloudStatus('Доступ сохранён');
+    showToast('🔑 Доступ к облаку сохранён локально');
+    const hasLocalData = Boolean(localStorage.getItem(STORAGE_KEY));
+    autoSyncFromCloudOnLoad(!hasLocalData);
+  }
+  function clearCloudAuthCredentials() {
+    if (!confirm('Удалить сохранённый URL и токен доступа с этого устройства? Локальные данные портала останутся, но синхронизация и ИИ отключатся до нового входа.')) return;
+    localStorage.removeItem(CLOUD_API_URL_KEY);
+    localStorage.removeItem(CLOUD_TOKEN_KEY);
+    closeCloudAuthModal();
+    setCloudStatus('Нет подключения (укажите токен)');
+    showToast('Ключи доступа удалены с этого устройства');
+  }
 
   function setCloudStatus(text) {
     const el = document.getElementById('cloud-status');
@@ -10408,24 +10597,46 @@
   let isCloudDirty = false;
 
   function buildCleanPortalDump() {
-    const allowedKeys = [STORAGE_KEY, CLOUD_AUTOSAVE_KEY];
-    const dump = {};
-    allowedKeys.forEach(k => {
-      const v = localStorage.getItem(k);
-      if (v !== null) dump[k] = v;
-    });
-    return dump;
+    const rawState = localStorage.getItem(STORAGE_KEY);
+    let parsedState = null;
+    try { parsedState = rawState ? JSON.parse(rawState) : null; } catch (_) {}
+    return {
+      format: 'portal-compact-v2',
+      state: parsedState,
+      autosave: localStorage.getItem(CLOUD_AUTOSAVE_KEY)
+    };
+  }
+
+  function extractPortalStateFromDump(dump) {
+    if (!dump || typeof dump !== 'object') return null;
+    if (dump.format === 'portal-compact-v2' && dump.state && typeof dump.state === 'object') {
+      return dump.state;
+    }
+    if (Object.prototype.hasOwnProperty.call(dump, STORAGE_KEY) && dump[STORAGE_KEY]) {
+      try {
+        return typeof dump[STORAGE_KEY] === 'string' ? JSON.parse(dump[STORAGE_KEY]) : dump[STORAGE_KEY];
+      } catch (_) { return null; }
+    }
+    return null;
   }
 
   function applyCleanPortalDump(dump) {
-    const allowedKeys = [STORAGE_KEY, CLOUD_AUTOSAVE_KEY];
     let restored = 0;
-    allowedKeys.forEach(k => {
-      if (dump && Object.prototype.hasOwnProperty.call(dump, k) && dump[k] !== null) {
-        localStorage.setItem(k, dump[k]);
-        restored++;
+    const stateObj = extractPortalStateFromDump(dump);
+    if (stateObj && typeof stateObj === 'object') {
+      if (Array.isArray(stateObj.lessons)) {
+        stateObj.lessons = deduplicateLessonsList(stateObj.lessons);
       }
-    });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateObj));
+      restored++;
+    }
+    const autoVal = (dump && dump.format === 'portal-compact-v2')
+      ? dump.autosave
+      : (dump && Object.prototype.hasOwnProperty.call(dump, CLOUD_AUTOSAVE_KEY) ? dump[CLOUD_AUTOSAVE_KEY] : null);
+    if (autoVal !== null && autoVal !== undefined) {
+      localStorage.setItem(CLOUD_AUTOSAVE_KEY, String(autoVal));
+      restored++;
+    }
     return restored;
   }
 
@@ -10532,7 +10743,7 @@
       try {
         const localRaw = localStorage.getItem(STORAGE_KEY);
         const localObj = localRaw ? JSON.parse(localRaw) : {};
-        const remoteObj = (info.remoteDump && info.remoteDump[STORAGE_KEY]) ? JSON.parse(info.remoteDump[STORAGE_KEY]) : {};
+        const remoteObj = extractPortalStateFromDump(info.remoteDump) || {};
         const mergedObj = mergePortalStateObjects(localObj, remoteObj);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedObj));
         loadState();
@@ -10546,25 +10757,34 @@
   }
 
   async function cloudSave(opts = {}) {
+    if (!requireCloudCredentials(Boolean(opts.silent))) {
+      setCloudStatus('Укажите токен (🔑)');
+      return;
+    }
     if (!navigator.onLine) {
       setCloudStatus('Офлайн — отправлю при появлении сети');
       return;
     }
+    const apiUrl = getCloudApiUrl();
+    const apiToken = getCloudToken();
     setCloudStatus('Сохранение...');
     try {
       if (!opts.force) {
         const localUpdated = localStorage.getItem(PORTAL_CLOUD_UPDATED_KEY) || '';
         if (localUpdated) {
           try {
-            const checkUrl = `${CLOUD_API_URL}?action=load&token=${encodeURIComponent(CLOUD_TOKEN)}`;
-            const checkRes = await fetchWithTimeout(checkUrl, {}, 6500);
-            const checkJson = await checkRes.json();
-            if (checkJson && checkJson.ok && checkJson.updatedAt && checkJson.data) {
-              const remoteUpdated = String(checkJson.updatedAt);
-              if (remoteUpdated > localUpdated) {
-                const remoteDump = JSON.parse(checkJson.data);
+            // Быстрая проверка метки времени (~60 байт вместо скачивания всей базы)
+            const metaRes = await fetchWithTimeout(`${apiUrl}?action=meta&token=${encodeURIComponent(apiToken)}`, {}, 5000);
+            const metaJson = await metaRes.json();
+            const remoteUpdated = (metaJson && metaJson.ok && metaJson.updatedAt) ? String(metaJson.updatedAt) : '';
+            if (remoteUpdated && remoteUpdated > localUpdated) {
+              const fullRes = await fetchWithTimeout(`${apiUrl}?action=load&token=${encodeURIComponent(apiToken)}`, {}, 9000);
+              const fullJson = await fullRes.json();
+              if (fullJson && fullJson.ok && fullJson.data) {
+                const remoteDump = JSON.parse(fullJson.data);
                 const localRawStr = localStorage.getItem(STORAGE_KEY) || '';
-                const remoteRawStr = (remoteDump && remoteDump[STORAGE_KEY]) ? String(remoteDump[STORAGE_KEY]) : '';
+                const remoteStateObj = extractPortalStateFromDump(remoteDump);
+                const remoteRawStr = remoteStateObj ? JSON.stringify(remoteStateObj) : '';
                 if (remoteRawStr && remoteRawStr === localRawStr) {
                   localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, remoteUpdated);
                 } else {
@@ -10579,9 +10799,9 @@
       }
 
       const dump = buildCleanPortalDump();
-      const res = await fetchWithTimeout(CLOUD_API_URL, {
+      const res = await fetchWithTimeout(apiUrl, {
         method: 'POST',
-        body: JSON.stringify({ token: CLOUD_TOKEN, payload: JSON.stringify(dump) })
+        body: JSON.stringify({ token: apiToken, payload: dump })
       });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Ошибка сохранения');
@@ -10594,14 +10814,14 @@
   }
 
   function cloudSaveBeaconFallback() {
-    if (!isCloudDirty || !isCloudAutosaveEnabled() || !navigator.onLine) return;
+    if (!hasCloudCredentials() || !isCloudDirty || !isCloudAutosaveEnabled() || !navigator.onLine) return;
     try {
       if (typeof _saveStateTimer !== 'undefined' && _saveStateTimer) saveState();
       const dump = buildCleanPortalDump();
-      const bodyStr = JSON.stringify({ token: CLOUD_TOKEN, payload: JSON.stringify(dump) });
+      const bodyStr = JSON.stringify({ token: getCloudToken(), payload: dump });
       if (navigator.sendBeacon) {
         const blob = new Blob([bodyStr], { type: 'text/plain;charset=UTF-8' });
-        navigator.sendBeacon(CLOUD_API_URL, blob);
+        navigator.sendBeacon(getCloudApiUrl(), blob);
       }
     } catch (_) {}
   }
@@ -10627,9 +10847,13 @@
   });
 
   async function cloudLoad() {
+    if (!requireCloudCredentials()) {
+      setCloudStatus('Укажите токен (🔑)');
+      return;
+    }
     setCloudStatus('Загрузка...');
     try {
-      const url = `${CLOUD_API_URL}?action=load&token=${encodeURIComponent(CLOUD_TOKEN)}`;
+      const url = `${getCloudApiUrl()}?action=load&token=${encodeURIComponent(getCloudToken())}`;
       const res = await fetchWithTimeout(url);
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Ошибка загрузки');
@@ -10641,15 +10865,6 @@
         await pushAutoSnapshot('Перед загрузкой из облака');
       }
       const dump = JSON.parse(json.data);
-      if (dump && dump[STORAGE_KEY]) {
-        try {
-          const parsedStorage = JSON.parse(dump[STORAGE_KEY]);
-          if (Array.isArray(parsedStorage.lessons)) {
-            parsedStorage.lessons = deduplicateLessonsList(parsedStorage.lessons);
-            dump[STORAGE_KEY] = JSON.stringify(parsedStorage);
-          }
-        } catch (_) {}
-      }
       const count = applyCleanPortalDump(dump);
       if (count === 0) {
         setCloudStatus('В облаке нет данных портала');
@@ -10665,27 +10880,36 @@
   }
 
   async function autoSyncFromCloudOnLoad(wasEmptyDevice) {
+    if (!hasCloudCredentials()) {
+      setCloudStatus('Нажмите 🔑 для входа в облако');
+      return;
+    }
     try {
-      const url = `${CLOUD_API_URL}?action=load&token=${encodeURIComponent(CLOUD_TOKEN)}`;
+      const apiUrl = getCloudApiUrl();
+      const apiToken = getCloudToken();
+      const localUpdated = localStorage.getItem(PORTAL_CLOUD_UPDATED_KEY) || '';
+
+      // Если на устройстве уже есть данные, сначала проверяем лёгкий ?action=meta
+      if (!wasEmptyDevice && localUpdated) {
+        try {
+          const mRes = await fetchWithTimeout(`${apiUrl}?action=meta&token=${encodeURIComponent(apiToken)}`, {}, 6000);
+          const mJson = await mRes.json();
+          if (mJson && mJson.ok && mJson.updatedAt && String(mJson.updatedAt) <= localUpdated) {
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const url = `${apiUrl}?action=load&token=${encodeURIComponent(apiToken)}`;
       const res = await fetchWithTimeout(url, {}, 12000);
       const json = await res.json();
       if (!json || !json.ok || !json.data) return;
 
       const remoteUpdated = json.updatedAt ? String(json.updatedAt) : '';
-      const localUpdated = localStorage.getItem(PORTAL_CLOUD_UPDATED_KEY) || '';
       const shouldPull = wasEmptyDevice || (remoteUpdated && remoteUpdated > localUpdated && !isCloudDirty);
       if (!shouldPull) return;
 
       const dump = JSON.parse(json.data);
-      if (dump && dump[STORAGE_KEY]) {
-        try {
-          const parsedStorage = JSON.parse(dump[STORAGE_KEY]);
-          if (Array.isArray(parsedStorage.lessons)) {
-            parsedStorage.lessons = deduplicateLessonsList(parsedStorage.lessons);
-            dump[STORAGE_KEY] = JSON.stringify(parsedStorage);
-          }
-        } catch (_) {}
-      }
       const count = applyCleanPortalDump(dump);
       if (count > 0) {
         if (remoteUpdated) localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, remoteUpdated);
@@ -10739,10 +10963,10 @@
   }
 
   async function runCloudAutosaveTick() {
-    if (!isCloudAutosaveEnabled() || !isCloudDirty || cloudSavingInFlight) return;
+    if (!hasCloudCredentials() || !isCloudAutosaveEnabled() || !isCloudDirty || cloudSavingInFlight) return;
     cloudSavingInFlight = true;
     try {
-      await cloudSave();
+      await cloudSave({ silent: true });
     } finally {
       cloudSavingInFlight = false;
     }
@@ -10774,20 +10998,6 @@
       runCloudAutosaveTick();
     }
   }, CLOUD_AUTOSAVE_INTERVAL_MS);
-
-  function exportCloudRawBackupJson() {
-    const dump = buildCleanPortalDump();
-    const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `teacher-portal-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    setCloudStatus('Бэкап .json скачан');
-  }
 
   function importFullBackupJson(inputEl) {
     const file = inputEl && inputEl.files && inputEl.files[0];
@@ -10903,7 +11113,8 @@
     const box = document.getElementById('drive-list');
     box.textContent = 'Загрузка файлов с Google Диска...';
     try {
-      const url = `${CLOUD_API_URL}?action=files&token=${encodeURIComponent(CLOUD_TOKEN)}`;
+      if (!requireCloudCredentials()) { box.textContent = 'Укажите URL скрипта и токен в настройках облака (🔑).'; return; }
+      const url = `${getCloudApiUrl()}?action=files&token=${encodeURIComponent(getCloudToken())}`;
       const res = await fetchWithTimeout(url);
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Не удалось получить файлы');
