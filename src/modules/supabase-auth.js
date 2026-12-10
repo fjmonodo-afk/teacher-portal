@@ -6,6 +6,19 @@ const SUPABASE_ANON_KEY = 'portal_supabase_anon_v1';
 const PERSONAL_GEMINI_KEY_STORAGE = 'portal_personal_gemini_key_v1';
 const PERSONAL_GEMINI_MODEL_STORAGE = 'portal_personal_gemini_model_v1';
 
+function getUserCloudUpdatedKey(userId) {
+  return userId ? `${PORTAL_CLOUD_UPDATED_KEY}__${userId}` : PORTAL_CLOUD_UPDATED_KEY;
+}
+
+function scrubUrlAuthHashIfPresent() {
+  try {
+    if (window.location.hash && /access_token=|refresh_token=|error_description=/i.test(window.location.hash)) {
+      const cleanUrl = window.location.pathname + window.location.search;
+      window.history.replaceState(null, '', cleanUrl);
+    }
+  } catch (_) {}
+}
+
 const ENV_SUPABASE_URL = (import.meta.env?.VITE_SUPABASE_URL || '').trim();
 const ENV_SUPABASE_ANON = (import.meta.env?.VITE_SUPABASE_ANON_KEY || '').trim();
 
@@ -230,6 +243,12 @@ async function supabaseLoadWorkspace(opts = {}) {
 
   try {
     const userId = _sbUser.id;
+    if (typeof setActiveStorageUser === 'function') {
+      setActiveStorageUser(userId);
+    }
+    const uKey = getActiveStorageKey();
+    const uUpdatedKey = getUserCloudUpdatedKey(userId);
+
     const [profRes, wsRes, jRes] = await Promise.all([
       sb.from('teacher_profiles').select('*').eq('user_id', userId).maybeSingle(),
       sb.from('portal_workspaces').select('state_json, updated_at').eq('user_id', userId).maybeSingle(),
@@ -245,20 +264,24 @@ async function supabaseLoadWorkspace(opts = {}) {
     const remoteJournalRows = Array.isArray(jRes.data) ? jRes.data : [];
     const hasRemoteData = Boolean(remoteProfile || remoteWs || remoteJournalRows.length > 0);
 
-    // Первый вход в пустой аккаунт: переносим существующую локальную базу (из v19/v20/GAS) в Supabase!
+    // Если в облаке по этому аккаунту ещё нет данных — стартуем с чистого рабочего пространства учителя
     if (!hasRemoteData) {
-      if (hasMeaningfulLocalData()) {
-        setCloudStatus('Перенос локальной базы в аккаунт...');
-        const uploaded = await supabaseSaveWorkspace({ fullJournal: true, silent: true });
-        if (uploaded) {
-          showToast('🚀 Ваши локальные данные перенесены в личный кабинет Supabase!');
-        }
-        return uploaded;
+      resetInMemoryStateToEmpty();
+      const metaName = _sbUser.user_metadata?.full_name || _sbUser.user_metadata?.name || '';
+      if (metaName) {
+        state.profile.fullName = metaName;
+        state.profile.shortName = makeShortTeacherName(metaName);
       }
-      setCloudStatus('Аккаунт готов (пока пусто)');
-      if (!state.profile?.onboardingDone) {
-        openOnboardingModal(false);
-      }
+      saveState();
+      applyProfileToUI();
+      updateSidebarCounters();
+      renderAll();
+      renderDriveRepository();
+      populateAiLessonSelector();
+      renderAiMemoryList();
+      renderAiSourcesList();
+      markCloudDirty(false);
+      setCloudStatus('Новый кабинет готов — добавьте классы и КТП');
       return true;
     }
 
@@ -291,10 +314,9 @@ async function supabaseLoadWorkspace(opts = {}) {
     });
     remoteStateObj.journalRecords = assembledJournal;
 
-    // Если есть локальные несохранённые правки, мягко объединяем вместо перезаписи
     let finalStateObj = remoteStateObj;
     if (opts.mergeLocal && isCloudDirty) {
-      const localRaw = localStorage.getItem(STORAGE_KEY);
+      const localRaw = localStorage.getItem(uKey);
       const localObj = localRaw ? JSON.parse(localRaw) : {};
       finalStateObj = mergePortalStateObjects(localObj, remoteStateObj);
     }
@@ -303,10 +325,10 @@ async function supabaseLoadWorkspace(opts = {}) {
       finalStateObj.lessons = deduplicateLessonsList(finalStateObj.lessons);
     }
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(finalStateObj));
+    localStorage.setItem(uKey, JSON.stringify(finalStateObj));
     snapshotSyncedJournalMap(finalStateObj.journalRecords || {});
     if (remoteWs?.updated_at) {
-      localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, String(remoteWs.updated_at));
+      localStorage.setItem(uUpdatedKey, String(remoteWs.updated_at));
     }
 
     loadState();
@@ -447,22 +469,29 @@ function updateAuthUI() {
   if (_sbUser) {
     const email = _sbUser.email || 'Учитель';
     const metaName = _sbUser.user_metadata?.full_name || _sbUser.user_metadata?.name || '';
+    const displayShort = metaName ? metaName.split(' ')[0] : email.split('@')[0];
     if (sbName) sbName.textContent = metaName || email.split('@')[0];
-    if (sbSub) sbSub.textContent = email;
+    if (sbSub) sbSub.textContent = `${email} • Кабинет активен`;
     if (sbDot) sbDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
-    if (sbBtn) sbBtn.title = `Личный кабинет Supabase: ${email}`;
-    if (hdrText) hdrText.textContent = metaName ? metaName.split(' ')[0] : email.split('@')[0];
-    if (hdrBtn) {
-      hdrBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition';
+    if (sbBtn) {
+      sbBtn.title = `Аккаунт: ${email} (нажмите для управления или выхода)`;
+      sbBtn.className = 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-emerald-950/35 hover:bg-emerald-950/55 border border-emerald-500/40 text-left transition';
     }
-    if (cloudAccBtn) cloudAccBtn.textContent = `👤 ${email.split('@')[0]} (Supabase)`;
+    if (hdrBtn) hdrBtn.classList.add('hidden');
+    if (hdrText) hdrText.textContent = displayShort;
+    if (cloudAccBtn) cloudAccBtn.textContent = `👤 ${displayShort} (Активен)`;
   } else {
     const cfg = getSupabaseConfig();
     if (sbName) sbName.textContent = 'Личный кабинет';
     if (sbSub) sbSub.textContent = cfg.configured ? 'Войти или создать аккаунт' : 'Подключить Supabase';
     if (sbDot) sbDot.className = `w-2.5 h-2.5 rounded-full ${cfg.configured ? 'bg-amber-400' : 'bg-zinc-600'} shrink-0`;
+    if (sbBtn) {
+      sbBtn.title = 'Войти или зарегистрироваться в личном кабинете';
+      sbBtn.className = 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-zinc-800 hover:border-amber-400/40 text-left transition';
+    }
     if (hdrText) hdrText.textContent = 'Войти';
     if (hdrBtn) {
+      hdrBtn.classList.remove('hidden');
       hdrBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-400/35 text-xs font-bold transition';
     }
     if (cloudAccBtn) cloudAccBtn.textContent = '👤 Личный кабинет (Supabase)';
@@ -699,6 +728,16 @@ async function handleSupabaseSignOut() {
   _sbSession = null;
   _sbUser = null;
   _lastSyncedJournalSnapshots.clear();
+  if (typeof setActiveStorageUser === 'function') {
+    setActiveStorageUser(null);
+  }
+  applyProfileToUI();
+  updateSidebarCounters();
+  renderAll();
+  renderDriveRepository();
+  populateAiLessonSelector();
+  renderAiMemoryList();
+  renderAiSourcesList();
   updateAuthUI();
   setCloudStatus('Вышли из аккаунта');
   closeAuthModal();
@@ -746,9 +785,13 @@ async function initSupabaseAuth() {
 
   try {
     const { data } = await sb.auth.getSession();
+    scrubUrlAuthHashIfPresent();
     if (data?.session?.user) {
       _sbSession = data.session;
       _sbUser = data.session.user;
+      if (typeof setActiveStorageUser === 'function') {
+        setActiveStorageUser(_sbUser.id);
+      }
       updateAuthUI();
       await supabaseLoadWorkspace({ silent: true, mergeLocal: true });
     }
@@ -757,6 +800,10 @@ async function initSupabaseAuth() {
       const prevUserId = _sbUser?.id || null;
       _sbSession = session || null;
       _sbUser = session?.user || null;
+      scrubUrlAuthHashIfPresent();
+      if (_sbUser && _sbUser.id !== prevUserId && typeof setActiveStorageUser === 'function') {
+        setActiveStorageUser(_sbUser.id);
+      }
       updateAuthUI();
 
       if (event === 'SIGNED_IN' && _sbUser && _sbUser.id !== prevUserId) {
@@ -764,6 +811,16 @@ async function initSupabaseAuth() {
       }
       if (event === 'SIGNED_OUT') {
         _lastSyncedJournalSnapshots.clear();
+        if (typeof setActiveStorageUser === 'function') {
+          setActiveStorageUser(null);
+        }
+        applyProfileToUI();
+        updateSidebarCounters();
+        renderAll();
+        renderDriveRepository();
+        populateAiLessonSelector();
+        renderAiMemoryList();
+        renderAiSourcesList();
         setCloudStatus('Вышли из аккаунта');
       }
     });

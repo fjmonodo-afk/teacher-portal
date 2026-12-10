@@ -1,5 +1,64 @@
 // Состояние портала, localStorage, IndexedDB-зеркало, история откатов и бэкап JSON
 
+let _activeStorageScopeId = 'guest';
+let STORAGE_KEY = DEFAULT_STORAGE_KEY;
+
+function getStorageKeyForUser(userId) {
+    const cleanId = String(userId || '').trim();
+    return cleanId ? `${STORAGE_KEY_PREFIX}user_${cleanId}` : DEFAULT_STORAGE_KEY;
+}
+
+function getActiveStorageKey() {
+    return STORAGE_KEY;
+}
+
+function resetInMemoryStateToEmpty() {
+    state.profile = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
+    state.customKtp = {};
+    state.ktpCourseMeta = {};
+    state.lessons = [];
+    state.rosters = {};
+    state.journalRecords = {};
+    state.sorSochConfigs = {};
+    state.lessonMaterials = {};
+    state.lessonNotesByDate = {};
+    state.completedByDate = {};
+    state.edumarkSyncedByDate = {};
+    state.ktpOffsets = {};
+    state.notesMigratedToDate = true;
+    state.completedMigratedToDate = true;
+    state.sorGradesMigrated = true;
+    state.onlyToday = false;
+    state.onlyPendingEdumark = false;
+    state.journalTab = 'lesson';
+    state.reportsQuarter = 2;
+    state.bellEnabled = false;
+    state.driveFiles = JSON.parse(JSON.stringify(DEFAULT_DRIVE_FILES));
+    state.aiReflections = [];
+    state.aiSources = [];
+    state.activeMainSection = 'schedule';
+    state.driveFilterClass = 'ALL';
+    state.viewMode = 'days';
+    state.showGaps = true;
+    state.filterClass = 'ALL';
+    state.filterShift = 'ALL';
+    state.ktpBrowserCourse = '';
+    state.activeJournalContext = null;
+    state.activeMaterialsContext = null;
+}
+
+function setActiveStorageUser(userId) {
+    if (_saveStateTimer) {
+        clearTimeout(_saveStateTimer);
+        _saveStateTimer = null;
+    }
+    const nextScope = userId ? `user_${String(userId).trim()}` : 'guest';
+    _activeStorageScopeId = nextScope;
+    STORAGE_KEY = userId ? getStorageKeyForUser(userId) : DEFAULT_STORAGE_KEY;
+    resetInMemoryStateToEmpty();
+    loadState();
+}
+
 const state = {
     profile: JSON.parse(JSON.stringify(DEFAULT_PROFILE)),
     customKtp: {},
@@ -13,9 +72,9 @@ const state = {
     completedByDate: {},
     edumarkSyncedByDate: {},
     ktpOffsets: {},
-    notesMigratedToDate: false,
-    completedMigratedToDate: false,
-    sorGradesMigrated: false,
+    notesMigratedToDate: true,
+    completedMigratedToDate: true,
+    sorGradesMigrated: true,
     onlyToday: false,
     onlyPendingEdumark: false,
     journalTab: 'lesson',
@@ -31,7 +90,7 @@ const state = {
     filterClass: 'ALL',
     filterShift: 'ALL',
     selectedMonday: null,
-    ktpBrowserCourse: '6_rus',
+    ktpBrowserCourse: '',
     activeJournalContext: null,
     activeMaterialsContext: null
 };
@@ -41,8 +100,8 @@ const state = {
 // ==========================================
 function buildInitialRosters() {
     const res = {};
-    Object.keys(DEFAULT_ROSTERS).forEach(cls => {
-        res[cls] = DEFAULT_ROSTERS[cls].map((name, idx) => ({
+    Object.keys(DEFAULT_ROSTERS || {}).forEach(cls => {
+        res[cls] = (DEFAULT_ROSTERS[cls] || []).map((name, idx) => ({
             id: `${cls}_init_${idx}`,
             name
         }));
@@ -66,6 +125,7 @@ function deduplicateLessonsList(lessonsList) {
 
 function loadState() {
     if (typeof invalidateQuarterCache === 'function') invalidateQuarterCache();
+    resetInMemoryStateToEmpty();
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
@@ -74,6 +134,7 @@ function loadState() {
             const hasExistingWork = Boolean(
                 (parsed.journalRecords && Object.keys(parsed.journalRecords).length > 0) ||
                 (parsed.rosters && Object.values(parsed.rosters).some(arr => Array.isArray(arr) && arr.length > 0)) ||
+                (Array.isArray(parsed.lessons) && parsed.lessons.length > 0) ||
                 (Array.isArray(parsed.aiReflections) && parsed.aiReflections.length > 0)
             );
             state.profile = {
@@ -87,12 +148,8 @@ function loadState() {
             };
             state.customKtp = (parsed.customKtp && typeof parsed.customKtp === 'object') ? parsed.customKtp : {};
             state.ktpCourseMeta = (parsed.ktpCourseMeta && typeof parsed.ktpCourseMeta === 'object') ? parsed.ktpCourseMeta : {};
-            state.lessons = Array.isArray(parsed.lessons) && parsed.lessons.length > 0
-                ? parsed.lessons
-                : JSON.parse(JSON.stringify(DEFAULT_LESSONS));
-            state.rosters = parsed.rosters && typeof parsed.rosters === 'object'
-                ? parsed.rosters
-                : buildInitialRosters();
+            state.lessons = Array.isArray(parsed.lessons) ? parsed.lessons : [];
+            state.rosters = (parsed.rosters && typeof parsed.rosters === 'object') ? parsed.rosters : {};
             state.journalRecords = parsed.journalRecords || {};
             state.sorSochConfigs = parsed.sorSochConfigs || {};
             state.lessonMaterials = parsed.lessonMaterials || {};
@@ -110,35 +167,14 @@ function loadState() {
             state.aiReflections = Array.isArray(parsed.aiReflections) ? parsed.aiReflections : [];
             state.aiSources = Array.isArray(parsed.aiSources) ? parsed.aiSources : [];
             if (typeof parsed.showGaps === 'boolean') state.showGaps = parsed.showGaps;
-        } else {
-            state.profile = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
-            state.customKtp = {};
-            state.ktpCourseMeta = {};
-            state.lessons = JSON.parse(JSON.stringify(DEFAULT_LESSONS));
-            state.rosters = buildInitialRosters();
-            state.journalRecords = {};
-            state.sorSochConfigs = {};
-            state.lessonMaterials = {};
-            state.lessonNotesByDate = {};
-            state.bellEnabled = false;
-            state.driveFiles = JSON.parse(JSON.stringify(DEFAULT_DRIVE_FILES));
-            state.aiReflections = [];
-            state.aiSources = [];
         }
     } catch (e) {
-        state.lessons = JSON.parse(JSON.stringify(DEFAULT_LESSONS));
-        state.rosters = buildInitialRosters();
-        state.journalRecords = {};
-        state.sorSochConfigs = {};
-        state.lessonMaterials = {};
-        state.driveFiles = JSON.parse(JSON.stringify(DEFAULT_DRIVE_FILES));
-        state.aiReflections = [];
-        state.aiSources = [];
+        resetInMemoryStateToEmpty();
     }
 
     state.lessons = deduplicateLessonsList(state.lessons);
 
-    Object.keys(DEFAULT_ROSTERS).forEach(cls => {
+    Object.keys(DEFAULT_ROSTERS || {}).forEach(cls => {
         if (!Array.isArray(state.rosters[cls])) {
             state.rosters[cls] = [];
         }
@@ -702,7 +738,7 @@ async function mirrorMainStateToIdb(serializedStr) {
         const db = await openMainStateIdb();
         await new Promise((resolve, reject) => {
             const tx = db.transaction(MAIN_IDB_STORE, 'readwrite');
-            tx.objectStore(MAIN_IDB_STORE).put(serializedStr, STORAGE_KEY);
+            tx.objectStore(MAIN_IDB_STORE).put(serializedStr, getActiveStorageKey());
             tx.oncomplete = resolve;
             tx.onerror = () => reject(tx.error);
         });
@@ -710,12 +746,13 @@ async function mirrorMainStateToIdb(serializedStr) {
 }
 
 async function restoreMainStateFromIdbIfEmpty() {
-    if (localStorage.getItem(STORAGE_KEY)) return false;
+    const curKey = getActiveStorageKey();
+    if (localStorage.getItem(curKey)) return false;
     try {
         const db = await openMainStateIdb();
         const saved = await new Promise((resolve, reject) => {
             const tx = db.transaction(MAIN_IDB_STORE, 'readonly');
-            const req = tx.objectStore(MAIN_IDB_STORE).get(STORAGE_KEY);
+            const req = tx.objectStore(MAIN_IDB_STORE).get(curKey);
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => reject(req.error);
         });
@@ -737,6 +774,11 @@ async function restoreMainStateFromIdbIfEmpty() {
 // Регистрация публичного API модуля в глобальной области и ES-экспорт
 Object.assign(globalThis, {
   state,
+  STORAGE_KEY,
+  getStorageKeyForUser,
+  getActiveStorageKey,
+  resetInMemoryStateToEmpty,
+  setActiveStorageUser,
   buildInitialRosters,
   deduplicateLessonsList,
   loadState,
@@ -786,6 +828,11 @@ Object.assign(globalThis, {
 
 export {
   state,
+  STORAGE_KEY,
+  getStorageKeyForUser,
+  getActiveStorageKey,
+  resetInMemoryStateToEmpty,
+  setActiveStorageUser,
   buildInitialRosters,
   deduplicateLessonsList,
   loadState,

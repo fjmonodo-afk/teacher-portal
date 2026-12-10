@@ -1,4 +1,4 @@
-const CACHE_NAME = 'teacher-portal-cache-v21-supabase';
+const CACHE_NAME = 'teacher-portal-cache-v22-clean-tenant';
 const CORE_ASSETS = ['./', './index.html', './favicon.svg'];
 
 self.addEventListener('install', (event) => {

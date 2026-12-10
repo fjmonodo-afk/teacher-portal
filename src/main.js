@@ -21,7 +21,7 @@ import './modules/cloud-sync.js';
 import './modules/supabase-auth.js';
 
 function initPortal() {
-  const wasEmptyDevice = !localStorage.getItem(STORAGE_KEY);
+  const wasEmptyDevice = !localStorage.getItem(getActiveStorageKey());
   loadState();
   state.selectedMonday = getMondayOfWeek(new Date());
   const gapsToggle = document.getElementById('toggle-gaps');
