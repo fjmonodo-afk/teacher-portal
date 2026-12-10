@@ -9,6 +9,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('node_modules/@supabase')) {
+            return 'vendor-supabase';
+          }
           if (id.includes('node_modules/lucide')) {
             return 'vendor-icons';
           }

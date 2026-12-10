@@ -273,6 +273,9 @@ async function resolveCloudConflict(action) {
 }
 
 async function cloudSave(opts = {}) {
+  if (typeof isSupabaseSignedIn === 'function' && isSupabaseSignedIn()) {
+    return await supabaseSaveWorkspace(opts);
+  }
   if (!requireCloudCredentials(Boolean(opts.silent))) {
     setCloudStatus('Укажите токен (🔑)');
     return;
@@ -363,6 +366,9 @@ window.addEventListener('offline', () => {
 });
 
 async function cloudLoad() {
+  if (typeof isSupabaseSignedIn === 'function' && isSupabaseSignedIn()) {
+    return await supabaseLoadWorkspace({ silent: false });
+  }
   if (!requireCloudCredentials()) {
     setCloudStatus('Укажите токен (🔑)');
     return;
@@ -396,6 +402,9 @@ async function cloudLoad() {
 }
 
 async function autoSyncFromCloudOnLoad(wasEmptyDevice) {
+  if (typeof isSupabaseSignedIn === 'function' && isSupabaseSignedIn()) {
+    return;
+  }
   if (!hasCloudCredentials()) {
     setCloudStatus('Нажмите 🔑 для входа в облако');
     return;
@@ -480,7 +489,8 @@ function toggleCloudAutosave(enabled) {
 }
 
 async function runCloudAutosaveTick() {
-  if (!hasCloudCredentials() || !isCloudAutosaveEnabled() || !isCloudDirty || cloudSavingInFlight) return;
+  const canSync = (typeof isSupabaseSignedIn === 'function' && isSupabaseSignedIn()) || hasCloudCredentials();
+  if (!canSync || !isCloudAutosaveEnabled() || !isCloudDirty || cloudSavingInFlight) return;
   cloudSavingInFlight = true;
   try {
     await cloudSave({ silent: true });

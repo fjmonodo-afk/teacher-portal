@@ -1297,6 +1297,7 @@ document.addEventListener('keydown', (e) => {
         ['board-mode-modal', closeBoardMode],
         ['onboarding-modal', () => closeOnboardingModal(false)],
         ['profile-modal', closeProfileModal],
+        ['auth-modal', closeAuthModal],
         ['cloud-auth-modal', closeCloudAuthModal],
         ['cloud-conflict-modal', closeCloudConflictModal],
         ['snapshots-modal', closeSnapshotsModal],

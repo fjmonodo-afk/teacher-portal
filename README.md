@@ -1,30 +1,23 @@
-# Портал учителя (v20 • Vite + модули + предсобранный Tailwind CSS)
+# Портал учителя (v21 • Vite + Supabase: личные кабинеты, PostgreSQL RLS и ИИ-шлюз)
 
-Модульная версия портала расписания, КТП, электронного журнала, отчётов СОР/СОЧ, ИИ-методиста и облачной синхронизации.
+Многопользовательский портал расписания, КТП, электронного журнала (ФО / СОР / СОЧ), отчётов и ИИ-методиста.
 
-## Что изменилось в v20 (Этап 3)
-- **Отказ от монолита:** 12 200 строк разбиты на понятные ES-модули в `src/data/` и `src/modules/`.
-- **Предсобранный Tailwind CSS v3:** убран тяжёлый рантайм-компилятор `cdn.tailwindcss.com`, стили собираются заранее в компактный CSS-файл.
-- **Локальные иконки Lucide:** иконки упакованы в отдельный кэшируемый чанк `vendor-icons` без зависимости от внешнего CDN.
-- **Автодеплой через GitHub Actions:** при любом изменении в ветке `main` GitHub сам собирает `dist/` и публикует сайт.
+## Что нового в v21 (Этап 4)
+- **Личные кабинеты учителей (Supabase Auth):** вход по почте/паролю и через Google OAuth.
+- **Изоляция данных в PostgreSQL (Row Level Security):** таблицы `teacher_profiles`, `portal_workspaces`, `journal_entries` и `ai_usage_daily` — каждый педагог имеет доступ строго к своим классам и оценкам.
+- **Точечная синхронизация журнала:** при изменении оценки на телефоне или ПК обновляется только конкретный урок (`journal_key`), без перезаписи всей базы.
+- **Автомиграция при первом входе:** если в браузере уже есть твоя старая база из v19/v20/GAS, при первом входе в новый аккаунт Supabase она переносится в него автоматически.
+- **Серверный ИИ-шлюз (`supabase/functions/ai-proxy`):** хранит общий `GEMINI_API_KEY` на сервере с дневной квотой (по умолчанию 40 запросов/день на учителя), плюс каждый педагог при желании может вписать свой личный ключ Gemini в настройках кабинета.
 
-## Как перейти на Vite в своём репозитории GitHub Pages
+## Быстрый запуск Supabase (10 минут)
 
-1. Распакуй архив `teacher-portal-vite-v20.zip` в корень локальной копии репозитория (или загрузи файлы в ветку `main`, удалив старый корневой `sw.js` — теперь он лежит в `public/sw.js`).
-2. В настройках репозитория GitHub открой **Settings → Pages → Build and deployment → Source** и переключи с *Deploy from a branch* на **GitHub Actions**.
-3. Открой вкладку **Actions** и дождись зелёной галочки у workflow **Build and Deploy to GitHub Pages** (обычно ~45–60 секунд).
-4. Открой сайт и один раз нажми `Ctrl + F5`. Все данные из `localStorage`, IndexedDB и Google Таблицы сохраняются без изменений.
-
-## Локальная разработка (если захочешь править код на ПК)
-
-```bash
-npm install
-npm run dev
-```
-
-Сборка продакшн-версии локально:
-
-```bash
-npm run build
-npm run preview
-```
+1. Создай бесплатный проект на [supabase.com](https://supabase.com).
+2. Открой **SQL Editor → New query**, вставь содержимое файла `supabase/schema.sql` и нажми **Run**.
+3. В Supabase открой **Project Settings → API** и скопируй:
+   - **Project URL** (`https://xxxx.supabase.co`)
+   - **anon public** ключ (`eyJhbGci...`)
+4. В репозитории GitHub открой **Settings → Secrets and variables → Actions → New repository secret** и добавь два секрета:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+5. В Supabase открой **Authentication → URL Configuration** и добавь в **Site URL** и **Redirect URLs** адрес своего сайта GitHub Pages (`https://<логин>.github.io/teacher-portal/`).
+6. *(Для ИИ-методиста)* Разверни Edge Function `supabase/functions/ai-proxy/index.ts` в Supabase (через Dashboard → Edge Functions или Supabase CLI) и добавь секрет `GEMINI_API_KEY` в **Edge Functions → Secrets**.

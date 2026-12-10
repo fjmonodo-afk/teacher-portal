@@ -526,18 +526,17 @@ async function enrichSorReportWithAi() {
 • ...
 Пиши по-русски, конкретно под предмет "${subjectName}", без лишних вступлений.`;
 
-    if (!requireCloudCredentials()) return;
+    if (typeof hasAnyAiBackend === 'function' && !hasAnyAiBackend()) {
+        if (btn) btn.disabled = false;
+        if (lbl) lbl.textContent = 'Уточнить через ИИ';
+        openAuthModal('login');
+        return;
+    }
     try {
-        const response = await fetch(getCloudApiUrl(), {
-            method: 'POST',
-            body: JSON.stringify({
-                token: getCloudToken(),
-                action: 'ai',
-                systemPrompt: 'Ты опытный завуч и методист русского языка и литературы в школе Казахстана. Пиши чёткие, грамотные формулировки для отчёта по итогам СОР и СОЧ.',
-                contents: [{ role: 'user', parts: [{ text: prompt }] }]
-            })
+        const res = await callPortalAiBackend({
+            systemPrompt: 'Ты опытный завуч и методист русского языка и литературы в школе Казахстана. Пиши чёткие, грамотные формулировки для отчёта по итогам СОР и СОЧ.',
+            contents: [{ role: 'user', parts: [{ text: prompt }] }]
         });
-        const res = await response.json();
         if (res && res.ok && res.text) {
             const txt = res.text;
             const zMatch = txt.match(/ЗАТРУДНЕНИЯ:\s*([\s\S]*?)(?=ПРИЧИНЫ:|$)/i);

@@ -894,18 +894,19 @@ async function handleAssistantSubmit(e) {
 
     let botReply = '';
     let replyLinks = [];
-    if (!requireCloudCredentials()) { assistantPendingImages = []; renderAssistantAttachmentsBar(); return; }
+    if (typeof hasAnyAiBackend === 'function' && !hasAnyAiBackend()) {
+        if (sendBtn) sendBtn.disabled = false;
+        assistantHistory.pop();
+        assistantHistory.push({ role: 'bot', text: 'Войдите в личный кабинет (Supabase) или укажите личный Gemini API-ключ, чтобы использовать ИИ-помощника.' });
+        renderAssistantMessages();
+        openAuthModal('login');
+        return;
+    }
     try {
-        const resp = await fetch(getCloudApiUrl(), {
-            method: 'POST',
-            body: JSON.stringify({
-                token: getCloudToken(),
-                action: 'ai',
-                systemPrompt: sysPrompt,
-                contents: [{ role: 'user', parts }]
-            })
+        const data = await callPortalAiBackend({
+            systemPrompt: sysPrompt,
+            contents: [{ role: 'user', parts }]
         });
-        const data = await resp.json();
         if (data && data.ok && data.text) {
             botReply = data.text.trim();
             const cmds = extractAiCommands(botReply);
@@ -1253,18 +1254,12 @@ async function callGeminiCoachApi(userPrompt, attachedImages = []) {
             };
         });
 
-    if (!requireCloudCredentials()) return 'Укажите URL и токен в настройках облака (🔑), чтобы подключить ИИ-методиста.';
+    if (typeof hasAnyAiBackend === 'function' && !hasAnyAiBackend()) {
+        openAuthModal('login');
+        return 'Войдите в личный кабинет (Supabase) или укажите личный Gemini API-ключ в настройках, чтобы подключить ИИ-методиста.';
+    }
     try {
-        const response = await fetch(getCloudApiUrl(), {
-            method: 'POST',
-            body: JSON.stringify({
-                token: getCloudToken(),
-                action: 'ai',
-                systemPrompt,
-                contents
-            })
-        });
-        const result = await response.json();
+        const result = await callPortalAiBackend({ systemPrompt, contents });
         if (result && result.ok && result.text) {
             return result.text;
         }
@@ -1455,21 +1450,15 @@ async function saveCurrentChatToMemory() {
     if (lbl) lbl.textContent = 'Сжимаю итог...';
 
     let summaryText = '';
-    if (hasCloudCredentials()) try {
+    if (typeof hasAnyAiBackend === 'function' && hasAnyAiBackend()) try {
         const dialogText = meaningfulMsgs
             .slice(-10)
             .map(m => `${m.role === 'user' ? 'Учитель' : 'Методист'}: ${m.text}`)
             .join('\n\n');
-        const response = await fetch(getCloudApiUrl(), {
-            method: 'POST',
-            body: JSON.stringify({
-                token: getCloudToken(),
-                action: 'ai',
-                systemPrompt: 'Ты педагогический методист. Сожми диалог в 3 очень коротких тезиса (без заголовков, только пункты через «•»): 1) что удалось, 2) где возникли трудности, 3) что учесть на следующем уроке. Максимум 380 символов.',
-                contents: [{ role: 'user', parts: [{ text: dialogText }] }]
-            })
+        const result = await callPortalAiBackend({
+            systemPrompt: 'Ты педагогический методист. Сожми диалог в 3 очень коротких тезиса (без заголовков, только пункты через «•»): 1) что удалось, 2) где возникли трудности, 3) что учесть на следующем уроке. Максимум 380 символов.',
+            contents: [{ role: 'user', parts: [{ text: dialogText }] }]
         });
-        const result = await response.json();
         if (result && result.ok && result.text) {
             summaryText = result.text.trim();
         }
@@ -1636,18 +1625,17 @@ async function generateLessonDraftWithAi() {
         '(1 строка: что подготовить к уроку)'
     ].filter(Boolean).join('\n');
 
-    if (!requireCloudCredentials()) return;
+    if (typeof hasAnyAiBackend === 'function' && !hasAnyAiBackend()) {
+        if (btn) btn.disabled = false;
+        if (lbl) lbl.textContent = 'Собрать черновик через ИИ';
+        openAuthModal('login');
+        return;
+    }
     try {
-        const resp = await fetch(getCloudApiUrl(), {
-            method: 'POST',
-            body: JSON.stringify({
-                token: getCloudToken(),
-                action: 'ai',
-                systemPrompt: 'Ты опытный методист по русскому языку и литературе в школе Казахстана. Пиши конкретно, без воды, готово к уроку.',
-                contents: [{ role: 'user', parts: [{ text: promptText }] }]
-            })
+        const data = await callPortalAiBackend({
+            systemPrompt: 'Ты опытный методист по русскому языку и литературе в школе Казахстана. Пиши конкретно, без воды, готово к уроку.',
+            contents: [{ role: 'user', parts: [{ text: promptText }] }]
         });
-        const data = await resp.json();
         if (!data || !data.ok || !data.text) throw new Error(data?.error || 'Пустой ответ ИИ');
         const txt = data.text.trim();
         const extractSec = (tag, nextTag) => {

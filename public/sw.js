@@ -1,4 +1,4 @@
-const CACHE_NAME = 'teacher-portal-cache-v20-vite';
+const CACHE_NAME = 'teacher-portal-cache-v21-supabase';
 const CORE_ASSETS = ['./', './index.html', './favicon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -22,12 +22,17 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Никогда не кэшируем запросы к Google Apps Script (облако и ИИ)
-  if (url.hostname.includes('script.google.com') || url.hostname.includes('googleusercontent.com')) {
+  // Никогда не кэшируем API-запросы к Supabase, Gemini и Google Apps Script
+  if (
+    url.hostname.includes('supabase.co') ||
+    url.hostname.includes('generativelanguage.googleapis.com') ||
+    url.hostname.includes('script.google.com') ||
+    url.hostname.includes('googleusercontent.com')
+  ) {
     return;
   }
 
-  // Network-First для HTML-страницы, чтобы новые деплои GitHub Actions подхватывались сразу
+  // Network-First для HTML-страницы
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     event.respondWith(
       fetch(req)
@@ -41,7 +46,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-First для собранных Vite бандлов (/assets/*.js, /assets/*.css) и шрифтов
+  // Cache-First для собранных Vite бандлов и шрифтов
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

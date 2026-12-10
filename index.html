@@ -75,6 +75,18 @@
             </a>
         </nav>
 
+        <!-- Карточка личного кабинета (Supabase Auth) -->
+        <div class="px-3 pt-2.5 pb-1 border-t border-zinc-800 bg-neutral-950/40">
+            <button type="button" id="sidebar-account-btn" onclick="openAuthModal()" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-zinc-800 hover:border-amber-400/40 text-left transition">
+                <span id="sidebar-account-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-600 shrink-0"></span>
+                <div class="min-w-0 flex-1">
+                    <div id="sidebar-account-label" class="text-xs font-bold text-white truncate">Личный кабинет</div>
+                    <div id="sidebar-account-sub" class="text-[10px] text-zinc-400 truncate">Войти или создать аккаунт</div>
+                </div>
+                <i data-lucide="user-circle-2" class="w-4 h-4 text-amber-400 shrink-0"></i>
+            </button>
+        </div>
+
         <!-- Нижняя панель бокового меню -->
         <div class="p-3 border-t border-zinc-800 space-y-2 bg-neutral-950/60">
             <button onclick="downloadStandaloneHtml()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-bold transition">
@@ -117,10 +129,15 @@
                         </div>
                     </div>
 
-                    <!-- Кнопка добавления урока на мобильных -->
-                    <button onclick="openLessonModal()" class="lg:hidden bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold p-2.5 rounded-xl shadow-sm transition active:scale-95" title="Добавить урок">
-                        <i data-lucide="plus" class="w-5 h-5"></i>
-                    </button>
+                    <!-- Кнопки кабинета и добавления урока на мобильных -->
+                    <div class="lg:hidden flex items-center gap-1.5">
+                        <button type="button" onclick="openAuthModal()" class="bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-400/35 p-2.5 rounded-xl transition active:scale-95" title="Личный кабинет">
+                            <i data-lucide="user-circle-2" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="openLessonModal()" class="bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold p-2.5 rounded-xl shadow-sm transition active:scale-95" title="Добавить урок">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Виджет текущего / следующего урока -->
@@ -147,6 +164,10 @@
 
                 <!-- Действия (Десктоп) -->
                 <div class="hidden lg:flex items-center gap-2">
+                    <button type="button" id="header-account-btn" onclick="openAuthModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-400/35 text-xs font-bold transition" title="Личный кабинет и синхронизация Supabase">
+                        <i data-lucide="user-circle-2" class="w-4 h-4"></i>
+                        <span id="header-account-text">Войти</span>
+                    </button>
                     <button onclick="openKtpBrowserModal()" class="inline-flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-zinc-100 text-sm font-medium px-3.5 py-2.5 rounded-xl border border-zinc-700 transition active:scale-95">
                         <i data-lucide="list-tree" class="w-4 h-4 text-amber-400"></i>
                         <span>Справочник КТП</span>
@@ -1953,6 +1974,130 @@
     </div>
 
 <!-- === CLOUD SYNC & GOOGLE DRIVE FILES DOCK === -->
+<!-- Модальное окно: Личный кабинет учителя (Supabase Auth + ИИ настройки) -->
+<div id="auth-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100006] hidden items-center justify-center p-4 no-print">
+  <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/40 w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden text-zinc-100">
+    <div class="px-5 py-4 border-b border-zinc-800 bg-gradient-to-r from-neutral-950 via-red-950/40 to-amber-950/40 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-amber-400 text-neutral-950 p-2 rounded-xl">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Личный кабинет учителя</h3>
+          <p class="text-[11px] text-zinc-400">Облачная база PostgreSQL (RLS) • Синхронизация между устройствами</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeAuthModal()" class="text-zinc-400 hover:text-amber-400 p-1 rounded-lg transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="px-5 pt-3.5 pb-2 bg-neutral-950/70 border-b border-zinc-800 shrink-0">
+      <div class="flex items-center gap-1 bg-neutral-900 p-1 rounded-xl border border-zinc-800">
+        <button type="button" id="auth-tab-login" onclick="switchAuthModalTab('login')" class="flex-1 py-2 px-3 rounded-lg text-xs font-extrabold bg-amber-400 text-neutral-950 transition">Вход</button>
+        <button type="button" id="auth-tab-register" onclick="switchAuthModalTab('register')" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Регистрация</button>
+        <button type="button" id="auth-tab-settings" onclick="switchAuthModalTab('settings')" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Сервер и ИИ</button>
+      </div>
+    </div>
+
+    <div class="p-5 space-y-4 overflow-y-auto flex-1">
+      <div id="auth-status-banner" class="hidden"></div>
+
+      <!-- Состояние: пользователь вошёл -->
+      <div id="auth-signed-in-panel" class="hidden space-y-3.5">
+        <div class="bg-emerald-950/35 border border-emerald-500/40 rounded-xl p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase text-emerald-400">Активная сессия Supabase</div>
+          <div id="auth-current-email" class="text-sm font-bold text-white break-all"></div>
+          <p class="text-[11px] text-zinc-400">Ваши классы, оценки, КТП и заметки изолированы на уровне базы данных (Row Level Security) и доступны только вам.</p>
+        </div>
+        <div class="grid grid-cols-1 gap-2">
+          <button type="button" onclick="supabaseSaveWorkspace({ fullJournal: false, silent: false })" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition">☁️ Синхронизировать сейчас (сохранить)</button>
+          <button type="button" onclick="supabaseLoadWorkspace({ silent: false })" class="w-full py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-sky-300 border border-sky-500/35 text-xs sm:text-sm font-bold transition">⬇️ Подгрузить свежие данные из облака</button>
+          <button type="button" onclick="migrateLocalDataToSupabase()" class="w-full py-2 px-4 rounded-xl bg-amber-400/15 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 text-xs font-bold transition">🚀 Полная выгрузка локальной базы в аккаунт</button>
+          <button type="button" onclick="handleSupabaseSignOut()" class="w-full py-2 px-4 rounded-xl bg-red-950/50 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/35 text-xs font-bold transition mt-1">Выйти из аккаунта</button>
+        </div>
+      </div>
+
+      <!-- Формы входа и регистрации -->
+      <div id="auth-forms-panel" class="space-y-4">
+        <button type="button" onclick="handleSupabaseGoogleLogin()" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-100 text-neutral-950 font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+          <i data-lucide="globe" class="w-4 h-4 text-red-600"></i>
+          <span>Продолжить через Google</span>
+        </button>
+
+        <div class="flex items-center gap-3 text-[11px] text-zinc-500">
+          <div class="h-px flex-1 bg-zinc-800"></div>
+          <span>или по почте и паролю</span>
+          <div class="h-px flex-1 bg-zinc-800"></div>
+        </div>
+
+        <!-- Форма входа -->
+        <form id="auth-login-form" onsubmit="handleSupabaseEmailLogin(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Электронная почта</label>
+            <input type="email" id="auth-login-email" required placeholder="teacher@school.kz" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-zinc-400 uppercase">Пароль</label>
+              <button type="button" onclick="handleSupabasePasswordReset()" class="text-[11px] text-amber-300 hover:underline">Забыли пароль?</button>
+            </div>
+            <input type="password" id="auth-login-password" required placeholder="••••••••" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-extrabold text-sm transition">Войти в кабинет</button>
+        </form>
+
+        <!-- Форма регистрации -->
+        <form id="auth-register-form" onsubmit="handleSupabaseEmailRegister(event)" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">ФИО учителя</label>
+            <input type="text" id="auth-reg-name" required placeholder="Например: Смирнова Елена Сергеевна" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Электронная почта</label>
+            <input type="email" id="auth-reg-email" required placeholder="teacher@school.kz" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Пароль (от 6 символов)</label>
+            <input type="password" id="auth-reg-password" required minlength="6" placeholder="Придумайте надёжный пароль" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-extrabold text-sm transition">Создать аккаунт учителя</button>
+        </form>
+      </div>
+
+      <!-- Вкладка: Настройки Supabase и личного ключа ИИ -->
+      <form id="auth-settings-form" onsubmit="saveSupabaseSettingsForm(event)" class="hidden space-y-3.5">
+        <div class="bg-neutral-950 border border-zinc-800 rounded-xl p-3 text-[11px] text-zinc-400 leading-relaxed">
+          Если <code class="text-amber-300">VITE_SUPABASE_URL</code> и <code class="text-amber-300">VITE_SUPABASE_ANON_KEY</code> уже заданы в GitHub Secrets, поля ниже заполнятся автоматически. Также их можно ввести вручную для быстрого теста.
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Supabase Project URL</label>
+          <input type="url" id="sb-cfg-url" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Supabase Anon (Public) Key</label>
+          <input type="text" id="sb-cfg-anon" placeholder="eyJhbGciOiJIUzI1NiIs..." class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-amber-300 font-mono px-3.5 py-2 text-xs focus:ring-2 focus:ring-amber-400 outline-none">
+        </div>
+        <div class="pt-2 border-t border-zinc-800 space-y-2.5">
+          <div class="text-xs font-bold text-amber-300">ИИ-методист (необязательно — свой ключ Gemini)</div>
+          <div>
+            <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Личный Gemini API Key (если нужен безлимит вместо общей квоты)</label>
+            <input type="password" id="sb-cfg-gemini-key" autocomplete="off" placeholder="AIzaSy... (оставьте пустым для серверной квоты)" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 font-mono px-3.5 py-2 text-xs focus:ring-2 focus:ring-amber-400 outline-none">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Модель Gemini</label>
+            <input type="text" id="sb-cfg-gemini-model" value="gemini-2.5-flash" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 font-mono px-3.5 py-2 text-xs focus:ring-2 focus:ring-amber-400 outline-none">
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" onclick="closeAuthModal(); openCloudAuthModal();" class="text-[11px] text-sky-400 hover:underline">Старый режим: Google Apps Script</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs sm:text-sm font-extrabold transition">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <div id="cloud-auth-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[100005] hidden items-center justify-center p-4 no-print">
   <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/40 w-full max-w-lg overflow-hidden text-zinc-100">
     <div class="px-5 py-4 border-b border-zinc-800 bg-neutral-950 flex items-center justify-between">
@@ -1998,6 +2143,7 @@
 
 <div id="cloud-wrap" class="no-print">
   <div id="cloud-panel">
+    <button type="button" id="cloud-account-btn" onclick="openAuthModal()" style="background:#0f172a;color:#fbbf24;border:1px solid #f59e0b;text-align:center;font-size:12px;">👤 Личный кабинет (Supabase)</button>
     <button class="btn-save" onclick="cloudSave()">☁️ Сохранить в облако</button>
     <button class="btn-load" onclick="cloudLoad()">⬇️ Загрузить из облака</button>
     <button class="btn-files" onclick="openDriveModal()">📁 Файлы Диска</button>
