@@ -63,16 +63,17 @@
 
     <!-- Левая боковая панель навигации (Десктоп) -->
     <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-neutral-900 border-r border-zinc-800 sticky top-0 h-screen z-40 no-print select-none">
-        <!-- Логотип портала -->
-        <div class="p-4 border-b border-zinc-800 flex items-center gap-3">
+        <!-- Логотип портала и карточка профиля -->
+        <button type="button" onclick="openProfileModal()" title="Настроить профиль учителя, школу и даты четвертей" class="w-full text-left p-4 border-b border-zinc-800 flex items-center gap-3 hover:bg-neutral-800/60 transition">
             <div class="bg-gradient-to-br from-amber-400 to-red-600 text-neutral-950 p-2.5 rounded-xl shadow-sm shrink-0">
                 <i data-lucide="book-open-check" class="w-6 h-6"></i>
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
                 <div class="font-bold text-white text-sm leading-tight truncate">Портал учителя</div>
-                <div class="text-[11px] font-semibold text-amber-400 truncate">Хомин Р.В. • 2026–2027</div>
+                <div id="sidebar-profile-subtitle" class="text-[11px] font-semibold text-amber-400 truncate">Педагог • 2026–2027</div>
             </div>
-        </div>
+            <i data-lucide="settings" class="w-4 h-4 text-zinc-500 shrink-0"></i>
+        </button>
 
         <!-- Пункты меню разделов -->
         <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto">
@@ -105,6 +106,10 @@
             <button onclick="openJournalModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-zinc-300 hover:bg-neutral-800 hover:text-amber-300 transition">
                 <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-400 shrink-0"></i>
                 <span>Журнал и классы</span>
+            </button>
+            <button onclick="openProfileModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-zinc-300 hover:bg-neutral-800 hover:text-amber-300 transition">
+                <i data-lucide="user-cog" class="w-4 h-4 text-sky-400 shrink-0"></i>
+                <span>Профиль и школа</span>
             </button>
             <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-zinc-300 hover:bg-neutral-800 hover:text-emerald-300 transition">
                 <i data-lucide="external-link" class="w-4 h-4 text-emerald-400 shrink-0"></i>
@@ -142,9 +147,9 @@
                         <div>
                             <div class="flex items-center gap-2">
                                 <h1 id="header-main-title" class="text-lg sm:text-xl font-bold text-white leading-tight">Расписание и КТП</h1>
-                                <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/30">
-                                    КГУ «ОШ № 48»
-                                </span>
+                                <button type="button" onclick="openProfileModal()" id="header-school-badge" title="Настройки профиля и школы" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/30 transition">
+                                    Общеобразовательная школа
+                                </button>
                             </div>
                             <p class="text-xs sm:text-sm text-zinc-400 flex items-center gap-1.5 mt-0.5">
                                 <span id="live-date-label">Загрузка даты...</span>
@@ -283,6 +288,13 @@
                     <span>Только сегодня</span>
                 </button>
 
+                <!-- Фильтр «Не перенесено в Edumark» -->
+                <button type="button" id="edumark-pending-btn" onclick="toggleOnlyPendingEdumark()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-800 bg-neutral-950 hover:bg-neutral-800 text-zinc-300 text-sm font-semibold transition" title="Показать уроки этой недели, где оценки уже стоят, но не перенесены в Edumark">
+                    <i data-lucide="clipboard-list" class="w-4 h-4 text-sky-400"></i>
+                    <span>Не в Edumark</span>
+                    <span id="edumark-pending-badge" class="hidden px-1.5 py-0.5 rounded-full bg-sky-500 text-neutral-950 text-[10px] font-extrabold">0</span>
+                </button>
+
                 <!-- Переключатель показа окон -->
                 <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-neutral-950 hover:bg-neutral-800 px-3 py-2 rounded-xl border border-zinc-800 transition">
                     <input type="checkbox" id="toggle-gaps" checked onchange="toggleShowGaps(this.checked)" class="rounded accent-amber-400 w-4 h-4">
@@ -297,13 +309,9 @@
 
             <!-- Фильтры по классам и сменам -->
             <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-                <!-- Фильтр классов -->
-                <div class="flex items-center gap-1 bg-neutral-950 p-1 rounded-xl border border-zinc-800 flex-wrap">
+                <!-- Фильтр классов (динамический) -->
+                <div id="class-filter-bar" class="flex items-center gap-1 bg-neutral-950 p-1 rounded-xl border border-zinc-800 flex-wrap">
                     <button onclick="setFilterClass('ALL')" data-class-filter="ALL" class="filter-class-btn px-2.5 py-1 rounded-lg text-xs font-bold transition bg-amber-400 text-neutral-950 shadow-sm">Все классы</button>
-                    <button onclick="setFilterClass('5В')" data-class-filter="5В" class="filter-class-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition text-orange-400 hover:bg-neutral-800">5В</button>
-                    <button onclick="setFilterClass('7Б')" data-class-filter="7Б" class="filter-class-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition text-red-400 hover:bg-neutral-800">7Б</button>
-                    <button onclick="setFilterClass('6В')" data-class-filter="6В" class="filter-class-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition text-amber-300 hover:bg-neutral-800">6В</button>
-                    <button onclick="setFilterClass('6Г')" data-class-filter="6Г" class="filter-class-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition text-yellow-400 hover:bg-neutral-800">6Г</button>
                 </div>
 
                 <!-- Фильтр смен и надомного обучения -->
@@ -322,7 +330,16 @@
                     <button onclick="toggleActionMenu()" id="action-menu-btn" class="p-2 rounded-xl border border-zinc-700 bg-neutral-800 hover:bg-neutral-700 text-zinc-200 transition" title="Дополнительно">
                         <i data-lucide="more-vertical" class="w-4 h-4"></i>
                     </button>
-                    <div id="action-menu" class="hidden origin-top-right absolute right-0 mt-2 w-60 rounded-xl shadow-2xl bg-neutral-900 ring-1 ring-zinc-700 z-40 border border-zinc-800 py-1">
+                    <div id="action-menu" class="hidden origin-top-right absolute right-0 mt-2 w-64 rounded-xl shadow-2xl bg-neutral-900 ring-1 ring-zinc-700 z-40 border border-zinc-800 py-1">
+                        <button onclick="openProfileModal(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-sky-300 font-semibold hover:bg-neutral-800 flex items-center gap-2.5">
+                            <i data-lucide="user-cog" class="w-4 h-4 text-sky-400"></i>
+                            <span>Профиль, школа и четверти</span>
+                        </button>
+                        <button onclick="openOnboardingModal(true); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-emerald-300 font-semibold hover:bg-neutral-800 flex items-center gap-2.5">
+                            <i data-lucide="wand-2" class="w-4 h-4 text-emerald-400"></i>
+                            <span>Мастер настройки (3 шага)</span>
+                        </button>
+                        <div class="border-t border-zinc-800 my-1"></div>
                         <button onclick="downloadStandaloneHtml(); toggleActionMenu();" class="w-full text-left px-4 py-2.5 text-sm text-amber-300 font-semibold hover:bg-neutral-800 flex items-center gap-2.5">
                             <i data-lucide="download" class="w-4 h-4 text-amber-400"></i>
                             <span>Скачать сайт (.html)</span>
@@ -392,8 +409,8 @@
                 <i data-lucide="calendar-off" class="w-4 h-4 text-red-400"></i>
                 <span><strong class="text-amber-300">Суббота и Воскресенье — выходные дни.</strong> Учебные занятия и уроки по КТП не проводятся.</span>
             </div>
-            <div class="text-zinc-500">
-                КГУ «ОШ № 48» • Личный органайзер учителя
+            <div id="footer-school-label" class="text-zinc-500">
+                Личный органайзер учителя
             </div>
         </div>
     </main>
@@ -602,10 +619,10 @@
             <div class="space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
                     <h2 class="text-lg font-bold text-white">Оценки за СОР, СОЧ, четвертные и годовые по классам</h2>
-                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/35">КГУ «ОШ № 48» • Шаблон анализа</span>
+                    <span id="reports-school-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/35">Шаблон анализа СОР/СОЧ</span>
                 </div>
                 <p class="text-xs sm:text-sm text-zinc-400 max-w-3xl">
-                    Сводка по всем классам (7Б, 6В, 6Г, 5В): баллы СОР и СОЧ, четвертные и годовые оценки. Нажмите <strong class="text-amber-300">«Сформировать отчёт»</strong> в карточке нужного класса для получения официального анализа по вашему шаблону.
+                    Сводка по всем вашим классам: баллы СОР и СОЧ, подсветка пограничных оценок, четвертные и годовые итоги. Нажмите <strong class="text-amber-300">«Сформировать отчёт»</strong> в карточке нужного класса для официального анализа.
                 </p>
             </div>
 
@@ -1060,37 +1077,70 @@
         </div>
     </div>
 
-    <!-- Модальное окно: Справочник КТП по всем классам и предметам -->
+    <!-- Модальное окно: Справочник, Редактор и Импортёр КТП -->
     <div id="ktp-browser-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-zinc-800 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div class="px-6 py-4 border-b border-zinc-800 flex items-center justify-between bg-neutral-950">
-                <div class="flex items-center gap-2.5">
-                    <div class="bg-gradient-to-br from-amber-400 to-red-600 text-neutral-950 p-2 rounded-xl">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-zinc-800 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 border-b border-zinc-800 flex items-center justify-between gap-3 bg-neutral-950 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="bg-gradient-to-br from-amber-400 to-red-600 text-neutral-950 p-2 rounded-xl shrink-0">
                         <i data-lucide="book-open" class="w-5 h-5"></i>
                     </div>
-                    <div>
-                        <h3 class="text-lg font-bold text-white">Календарно-тематическое планирование (2026–2027)</h3>
-                        <p class="text-xs text-zinc-400">Полный перечень тем по Русскому языку, Литературе и Надомному обучению (5В, 6 и 7 классы)</p>
+                    <div class="min-w-0">
+                        <h3 id="ktp-modal-title-year" class="text-base sm:text-lg font-bold text-white truncate">Календарно-тематическое планирование (КТП)</h3>
+                        <p class="text-xs text-zinc-400">Просмотр, редактирование, добавление курсов и импорт из Excel / Word</p>
                     </div>
                 </div>
-                <button onclick="closeKtpBrowserModal()" class="text-zinc-400 hover:text-amber-400 p-1.5 rounded-lg transition">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
+                <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    <button type="button" onclick="toggleKtpImportPanel()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold transition inline-flex items-center gap-1">
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                        <span>Импорт КТП</span>
+                    </button>
+                    <button type="button" onclick="openCreateCustomKtpCourse()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 text-xs font-bold transition">
+                        + Новый курс
+                    </button>
+                    <button onclick="closeKtpBrowserModal()" class="text-zinc-400 hover:text-amber-400 p-1.5 rounded-lg transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
             </div>
 
             <!-- Панель выбора курса и поиска -->
-            <div class="p-4 border-b border-zinc-800 bg-neutral-900 flex flex-col sm:flex-row gap-3 justify-between">
-                <div class="flex flex-wrap gap-1.5">
-                    <button onclick="selectKtpCourse('5_home_rus')" data-ktp-tab="5_home_rus" class="ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-neutral-800 text-zinc-300 hover:bg-neutral-700">5В Надомное • Русский яз.</button>
-                    <button onclick="selectKtpCourse('5_home_read')" data-ktp-tab="5_home_read" class="ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-neutral-800 text-zinc-300 hover:bg-neutral-700">5В Надомное • Чтение</button>
-                    <button onclick="selectKtpCourse('6_rus')" data-ktp-tab="6_rus" class="ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-neutral-950">6 кл • Русский язык (102 ч)</button>
-                    <button onclick="selectKtpCourse('6_lit')" data-ktp-tab="6_lit" class="ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-neutral-800 text-zinc-300 hover:bg-neutral-700">6 кл • Литература (69 ч)</button>
-                    <button onclick="selectKtpCourse('7_rus')" data-ktp-tab="7_rus" class="ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-neutral-800 text-zinc-300 hover:bg-neutral-700">7 кл • Русский язык (102 ч)</button>
-                    <button onclick="selectKtpCourse('7_lit')" data-ktp-tab="7_lit" class="ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-neutral-800 text-zinc-300 hover:bg-neutral-700">7 кл • Литература (69 ч)</button>
+            <div class="p-4 border-b border-zinc-800 bg-neutral-900 space-y-3 shrink-0">
+                <div class="flex flex-col sm:flex-row gap-3 justify-between">
+                    <div id="ktp-course-tabs" class="flex flex-wrap gap-1.5"></div>
+                    <div class="relative min-w-[220px]">
+                        <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-2.5"></i>
+                        <input type="text" id="ktp-search-input" oninput="renderKtpBrowserTable()" placeholder="Поиск по теме или дате..." class="w-full pl-9 pr-3 py-1.5 rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 text-xs focus:ring-2 focus:ring-amber-400 outline-none">
+                    </div>
                 </div>
-                <div class="relative min-w-[220px]">
-                    <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-2.5"></i>
-                    <input type="text" id="ktp-search-input" oninput="renderKtpBrowserTable()" placeholder="Поиск по теме или дате..." class="w-full pl-9 pr-3 py-1.5 rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 text-xs focus:ring-2 focus:ring-amber-400 outline-none">
+
+                <!-- Инструменты текущего курса -->
+                <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-zinc-800/80 text-xs">
+                    <div id="ktp-course-status-label" class="text-zinc-400"></div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onclick="addKtpRowInteractive()" class="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/30 font-bold transition">+ Добавить строку</button>
+                        <button type="button" onclick="copyCurrentKtpForExcel()" class="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 font-bold transition">📋 В Excel</button>
+                        <button type="button" id="ktp-reset-course-btn" onclick="resetOrDeleteCurrentKtpCourse()" class="hidden px-2.5 py-1 rounded-lg bg-red-950/50 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-bold transition">↺ Сбросить курс</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Выдвижная панель импорта КТП из Excel / Word -->
+            <div id="ktp-import-panel" class="hidden px-5 py-4 bg-neutral-950 border-b border-amber-400/35 space-y-3 shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-amber-300">📥 Импорт КТП из Excel, Google Таблиц или Word (3 столбца: № • Дата • Тема)</span>
+                    <button type="button" onclick="toggleKtpImportPanel()" class="text-xs text-zinc-400 hover:text-white">Скрыть ✕</button>
+                </div>
+                <textarea id="ktp-import-textarea" rows="5" placeholder="Вставьте скопированные строки из таблицы (Tab, ; или |):
+1	02.09.2026	Повторение. Морфология и орфография
+2	04.09.2026	Причастие как особая форма глагола
+3	07.09.2026	Причастный оборот. СОР №1" class="w-full rounded-xl border border-zinc-700 bg-neutral-900 text-zinc-100 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-amber-400 outline-none resize-y"></textarea>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-[11px] text-zinc-400">Импорт в выбранный курс: <strong id="ktp-import-target-name" class="text-amber-300"></strong></span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="runKtpBulkImport('append')" class="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-zinc-200 border border-zinc-700 text-xs font-bold transition">Добавить в конец</button>
+                        <button type="button" onclick="runKtpBulkImport('replace')" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-extrabold transition">Заменить курс целиком</button>
+                    </div>
                 </div>
             </div>
 
@@ -1102,11 +1152,197 @@
                             <th class="py-2.5 px-3 font-bold w-14">№</th>
                             <th class="py-2.5 px-3 font-bold w-28">Дата</th>
                             <th class="py-2.5 px-3 font-bold">Тема урока по КТП</th>
-                            <th class="py-2.5 px-3 font-bold w-28 text-right">Действие</th>
+                            <th class="py-2.5 px-3 font-bold w-40 text-right">Действия</th>
                         </tr>
                     </thead>
                     <tbody id="ktp-browser-tbody" class="divide-y divide-zinc-800/80"></tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Профиль учителя, школа и учебный календарь -->
+    <div id="profile-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[78] hidden items-center justify-center p-4 no-print">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/35 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 border-b border-zinc-800 bg-neutral-950 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-amber-400/15 border border-amber-400/35 p-2 rounded-xl text-amber-400">
+                        <i data-lucide="user-cog" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Профиль учителя и настройки школы</h3>
+                        <p class="text-[11px] text-zinc-400">Подставляется в шапку, ведомости, КСП, анализы СОР/СОЧ и расчёты четвертей</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeProfileModal()" class="text-zinc-400 hover:text-amber-400 p-1 rounded-lg transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="saveProfileForm(event)" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">ФИО педагога (полностью)</label>
+                        <input type="text" id="prof-full-name" required placeholder="Например: Иванов Иван Иванович" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">Кратко (для шапки и подписи)</label>
+                        <input type="text" id="prof-short-name" placeholder="Автоматически, например: Иванов И.И." class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div class="sm:col-span-1">
+                        <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">Организация / Школа</label>
+                        <input type="text" id="prof-school-name" required placeholder="КГУ «ОШ № ...»" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">Город / Нас. пункт</label>
+                        <input type="text" id="prof-city" placeholder="г. Караганда" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">Учебный год</label>
+                        <input type="text" id="prof-academic-year" required placeholder="2026–2027" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-amber-300 font-bold px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1.5">Преподаваемые предметы (через запятую)</label>
+                    <input type="text" id="prof-subjects" placeholder="Русский язык, Русская литература, Чтение и развитие речи" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                </div>
+                <div class="bg-neutral-950 border border-zinc-800 rounded-xl p-4 space-y-2.5">
+                    <div class="text-xs font-bold uppercase text-amber-300">Даты учебных четвертей (используются в журнале и отчётах)</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="w-12 font-bold text-zinc-400">I четв.</span>
+                            <input type="date" id="prof-q1-start" class="flex-1 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-100 px-2 py-1.5 [color-scheme:dark]">
+                            <span class="text-zinc-500">—</span>
+                            <input type="date" id="prof-q1-end" class="flex-1 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-100 px-2 py-1.5 [color-scheme:dark]">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-12 font-bold text-zinc-400">II четв.</span>
+                            <input type="date" id="prof-q2-start" class="flex-1 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-100 px-2 py-1.5 [color-scheme:dark]">
+                            <span class="text-zinc-500">—</span>
+                            <input type="date" id="prof-q2-end" class="flex-1 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-100 px-2 py-1.5 [color-scheme:dark]">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-12 font-bold text-zinc-400">III четв.</span>
+                            <input type="date" id="prof-q3-start" class="flex-1 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-100 px-2 py-1.5 [color-scheme:dark]">
+                            <span class="text-zinc-500">—</span>
+                            <input type="date" id="prof-q3-end" class="flex-1 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-100 px-2 py-1.5 [color-scheme:dark]">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-12 font-bold text-zinc-400">IV четв.</span>
+                            <input type="date" id="prof-q4-start" class="flex-1 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-100 px-2 py-1.5 [color-scheme:dark]">
+                            <span class="text-zinc-500">—</span>
+                            <input type="date" id="prof-q4-end" class="flex-1 rounded-lg border border-zinc-700 bg-neutral-900 text-zinc-100 px-2 py-1.5 [color-scheme:dark]">
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-3 border-t border-zinc-800 flex-wrap">
+                    <button type="button" onclick="closeProfileModal(); openOnboardingModal(true);" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/35 transition">
+                        ✨ Мастер быстрой настройки (3 шага)
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeProfileModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-zinc-400 hover:bg-neutral-800 transition">Отмена</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-amber-400 hover:bg-amber-300 text-neutral-950 transition">Сохранить профиль</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Мастер первого запуска (3 шага для нового учителя) -->
+    <div id="onboarding-modal" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-[100004] hidden items-center justify-center p-4 no-print">
+        <div class="bg-neutral-900 rounded-2xl shadow-2xl border border-amber-400/40 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 border-b border-zinc-800 bg-gradient-to-r from-neutral-950 via-red-950/50 to-amber-950/50 flex items-center justify-between shrink-0">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md bg-amber-400 text-neutral-950 text-[11px] font-extrabold">Мастер настройки</span>
+                        <h3 class="text-base sm:text-lg font-bold text-white">Настройте портал под себя за 1 минуту</h3>
+                    </div>
+                    <p id="onb-step-subtitle" class="text-xs text-zinc-300 mt-0.5">Шаг 1 из 3 • Профиль педагога и школа</p>
+                </div>
+                <button type="button" onclick="closeOnboardingModal(true)" class="text-zinc-400 hover:text-amber-400 p-1 rounded-lg transition" title="Пропустить">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="px-6 pt-3 pb-1 flex items-center gap-2 bg-neutral-950/60 shrink-0">
+                <div id="onb-ind-1" class="flex-1 h-1.5 rounded-full bg-amber-400"></div>
+                <div id="onb-ind-2" class="flex-1 h-1.5 rounded-full bg-zinc-800"></div>
+                <div id="onb-ind-3" class="flex-1 h-1.5 rounded-full bg-zinc-800"></div>
+            </div>
+
+            <div class="p-6 overflow-y-auto flex-1 space-y-4">
+                <!-- Шаг 1 -->
+                <div id="onb-step-1" class="space-y-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Ваши ФИО</label>
+                            <input type="text" id="onb-full-name" placeholder="Например: Смирнова Елена Сергеевна" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Школа / Организация</label>
+                            <input type="text" id="onb-school-name" placeholder="КГУ «ОШ № ...»" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-amber-400">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Город</label>
+                            <input type="text" id="onb-city" placeholder="г. Караганда" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Учебный год</label>
+                            <input type="text" id="onb-year" value="2026–2027" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-amber-300 font-bold px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-amber-400">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-400 uppercase mb-1">Ваши предметы (через запятую)</label>
+                        <input type="text" id="onb-subjects" placeholder="Математика, Алгебра, Геометрия" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-amber-400">
+                    </div>
+                </div>
+
+                <!-- Шаг 2 -->
+                <div id="onb-step-2" class="hidden space-y-3.5">
+                    <p class="text-xs text-zinc-400">Добавьте ваши классы и вставьте списки учеников (можно прямо из Excel или Word, по одному имени на строку).</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <input type="text" id="onb-class-name" placeholder="Класс (напр. 8А)" class="rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-amber-400">
+                        <button type="button" onclick="onbAddClassWithRoster()" class="sm:col-span-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition">+ Сохранить класс и список</button>
+                    </div>
+                    <textarea id="onb-class-roster" rows="5" placeholder="Список учеников класса (по одному с новой строки):
+Ахметов Алихан
+Иванова Мария
+Петров Даниил" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-2 text-xs font-mono outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+                    <div id="onb-classes-summary" class="flex flex-wrap gap-1.5 text-xs"></div>
+                </div>
+
+                <!-- Шаг 3 -->
+                <div id="onb-step-3" class="hidden space-y-3.5">
+                    <p class="text-xs text-zinc-400">Добавьте первые уроки в расписание (или пропустите — расписание можно редактировать в любой момент кнопкой «+ Добавить урок»).</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <select id="onb-les-day" class="rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-2.5 py-2 text-xs outline-none">
+                            <option value="1">Понедельник</option>
+                            <option value="2">Вторник</option>
+                            <option value="3">Среда</option>
+                            <option value="4">Четверг</option>
+                            <option value="5">Пятница</option>
+                        </select>
+                        <input type="time" id="onb-les-start" value="08:00" class="rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-2.5 py-2 text-xs outline-none [color-scheme:dark]">
+                        <input type="text" id="onb-les-class" placeholder="Класс (8А)" class="rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-2.5 py-2 text-xs outline-none">
+                        <input type="text" id="onb-les-subj" placeholder="Предмет" class="rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-2.5 py-2 text-xs outline-none">
+                    </div>
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <button type="button" onclick="onbAddScheduleLesson()" class="px-4 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/40 text-xs font-bold transition">+ Добавить урок в расписание</button>
+                        <button type="button" onclick="onbClearDefaultLessons()" class="px-3 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-[11px] font-semibold transition">Очистить шаблонное расписание</button>
+                    </div>
+                    <div id="onb-lessons-summary" class="text-xs text-zinc-300 bg-neutral-950 border border-zinc-800 rounded-xl p-3 max-h-36 overflow-y-auto"></div>
+                </div>
+            </div>
+
+            <div class="px-6 py-3.5 border-t border-zinc-800 bg-neutral-950 flex items-center justify-between gap-2 shrink-0">
+                <button type="button" id="onb-prev-btn" onclick="onbGoStep(-1)" class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-zinc-300 hover:bg-neutral-800 transition">← Назад</button>
+                <div class="ml-auto flex items-center gap-2">
+                    <button type="button" onclick="closeOnboardingModal(true)" class="px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-white transition">Пропустить</button>
+                    <button type="button" id="onb-next-btn" onclick="onbGoStep(1)" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 hover:bg-amber-300 text-neutral-950 transition">Далее →</button>
+                </div>
             </div>
         </div>
     </div>
@@ -2294,7 +2530,35 @@
             }
         ];
 
+        const DEFAULT_PROFILE = {
+            fullName: 'Учитель',
+            shortName: 'Педагог',
+            schoolName: 'Общеобразовательная школа',
+            city: '',
+            academicYear: '2026–2027',
+            subjects: ['Русский язык', 'Русская литература', 'Чтение и развитие речи'],
+            quarters: {
+                1: ['2026-09-01', '2026-10-25'],
+                2: ['2026-11-02', '2026-12-27'],
+                3: ['2027-01-11', '2027-03-20'],
+                4: ['2027-03-29', '2027-05-26']
+            },
+            onboardingDone: false
+        };
+
+        const BUILTIN_KTP_META = {
+            '5_home_rus': { label: '5В Надомное • Русский яз.', classPattern: '5В', subjectName: 'Русский язык' },
+            '5_home_read': { label: '5В Надомное • Чтение', classPattern: '5В', subjectName: 'Чтение и развитие речи' },
+            '6_rus': { label: '6 кл • Русский язык', classPattern: '6', subjectName: 'Русский язык' },
+            '6_lit': { label: '6 кл • Литература', classPattern: '6', subjectName: 'Русская литература' },
+            '7_rus': { label: '7 кл • Русский язык', classPattern: '7', subjectName: 'Русский язык' },
+            '7_lit': { label: '7 кл • Литература', classPattern: '7', subjectName: 'Русская литература' }
+        };
+
         const state = {
+            profile: JSON.parse(JSON.stringify(DEFAULT_PROFILE)),
+            customKtp: {},
+            ktpCourseMeta: {},
             lessons: [],
             rosters: {},
             journalRecords: {},
@@ -2308,6 +2572,7 @@
             completedMigratedToDate: false,
             sorGradesMigrated: false,
             onlyToday: false,
+            onlyPendingEdumark: false,
             journalTab: 'lesson',
             reportsQuarter: 2,
             bellEnabled: false,
@@ -2360,6 +2625,23 @@
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
+                    const pIn = (parsed.profile && typeof parsed.profile === 'object') ? parsed.profile : {};
+                    const hasExistingWork = Boolean(
+                        (parsed.journalRecords && Object.keys(parsed.journalRecords).length > 0) ||
+                        (parsed.rosters && Object.values(parsed.rosters).some(arr => Array.isArray(arr) && arr.length > 0)) ||
+                        (Array.isArray(parsed.aiReflections) && parsed.aiReflections.length > 0)
+                    );
+                    state.profile = {
+                        ...JSON.parse(JSON.stringify(DEFAULT_PROFILE)),
+                        ...pIn,
+                        quarters: {
+                            ...JSON.parse(JSON.stringify(DEFAULT_PROFILE.quarters)),
+                            ...(pIn.quarters || {})
+                        },
+                        onboardingDone: Boolean(pIn.onboardingDone || hasExistingWork)
+                    };
+                    state.customKtp = (parsed.customKtp && typeof parsed.customKtp === 'object') ? parsed.customKtp : {};
+                    state.ktpCourseMeta = (parsed.ktpCourseMeta && typeof parsed.ktpCourseMeta === 'object') ? parsed.ktpCourseMeta : {};
                     state.lessons = Array.isArray(parsed.lessons) && parsed.lessons.length > 0
                         ? parsed.lessons
                         : JSON.parse(JSON.stringify(DEFAULT_LESSONS));
@@ -2384,6 +2666,9 @@
                     state.aiSources = Array.isArray(parsed.aiSources) ? parsed.aiSources : [];
                     if (typeof parsed.showGaps === 'boolean') state.showGaps = parsed.showGaps;
                 } else {
+                    state.profile = JSON.parse(JSON.stringify(DEFAULT_PROFILE));
+                    state.customKtp = {};
+                    state.ktpCourseMeta = {};
                     state.lessons = JSON.parse(JSON.stringify(DEFAULT_LESSONS));
                     state.rosters = buildInitialRosters();
                     state.journalRecords = {};
@@ -2519,6 +2804,9 @@
                 _saveStateTimer = null;
             }
             const serializedState = JSON.stringify({
+                profile: state.profile,
+                customKtp: state.customKtp,
+                ktpCourseMeta: state.ktpCourseMeta,
                 lessons: state.lessons,
                 rosters: state.rosters,
                 journalRecords: state.journalRecords,
@@ -2629,21 +2917,92 @@
             return new Date(yyyy, (mm || 1) - 1, dd || 1);
         }
 
+        function makeShortTeacherName(fullName) {
+            const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+            if (parts.length >= 3) return `${parts[0]} ${parts[1][0].toUpperCase()}.${parts[2][0].toUpperCase()}.`;
+            if (parts.length === 2) return `${parts[0]} ${parts[1][0].toUpperCase()}.`;
+            return parts[0] || 'Педагог';
+        }
+
+        function getTeacherProfile() {
+            const p = state.profile || DEFAULT_PROFILE;
+            const fullName = (p.fullName || DEFAULT_PROFILE.fullName).trim();
+            const shortName = (p.shortName && p.shortName.trim()) ? p.shortName.trim() : makeShortTeacherName(fullName);
+            const schoolName = (p.schoolName || DEFAULT_PROFILE.schoolName).trim();
+            const city = (p.city || '').trim();
+            const schoolFull = city ? `${schoolName}, ${city}` : schoolName;
+            const academicYear = (p.academicYear || DEFAULT_PROFILE.academicYear).trim();
+            const subjects = Array.isArray(p.subjects) && p.subjects.length > 0 ? p.subjects : DEFAULT_PROFILE.subjects;
+            const quarters = (p.quarters && typeof p.quarters === 'object') ? p.quarters : DEFAULT_PROFILE.quarters;
+            return { fullName, shortName, schoolName, city, schoolFull, academicYear, subjects, quarters, onboardingDone: Boolean(p.onboardingDone) };
+        }
+
+        function parseIsoLocal(isoStr, fallbackDate) {
+            if (!isoStr || typeof isoStr !== 'string') return fallbackDate;
+            const m = isoStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (!m) return fallbackDate;
+            return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        }
+
+        function getAllKtpCourses() {
+            const out = [];
+            Object.entries(BUILTIN_KTP_META).forEach(([key, meta]) => {
+                const isEdited = Boolean(state.customKtp && Array.isArray(state.customKtp[key]));
+                const rows = isEdited ? state.customKtp[key] : (KTP_DATABASE[key] || []);
+                out.push({ key, ...meta, count: rows.length, builtin: true, isEdited });
+            });
+            Object.entries(state.ktpCourseMeta || {}).forEach(([key, meta]) => {
+                if (BUILTIN_KTP_META[key]) return;
+                const rows = (state.customKtp && Array.isArray(state.customKtp[key])) ? state.customKtp[key] : [];
+                out.push({ key, ...meta, count: rows.length, builtin: false, isEdited: true });
+            });
+            return out;
+        }
+
+        function getKtpList(courseKey) {
+            if (!courseKey) return [];
+            if (state.customKtp && Array.isArray(state.customKtp[courseKey])) {
+                return state.customKtp[courseKey];
+            }
+            return KTP_DATABASE[courseKey] || [];
+        }
+
+        function resolveKtpCourseKey(className, subjectName, isHome = false, dayId = 1) {
+            const cls = (className || '').toUpperCase().trim();
+            const subjLow = (subjectName || '').toLowerCase().trim();
+            // 1) Сначала ищем пользовательские курсы КТП по точному классу или параллели + предмету
+            const customMetaEntries = Object.entries(state.ktpCourseMeta || {});
+            for (const [k, m] of customMetaEntries) {
+                if (!m) continue;
+                const pat = String(m.classPattern || '').toUpperCase().trim();
+                const mSubj = String(m.subjectName || '').toLowerCase().trim();
+                const classOk = !pat || cls === pat || cls.startsWith(pat);
+                const subjOk = !mSubj || !subjLow || mSubj === subjLow;
+                if (classOk && subjOk) return k;
+            }
+            // 2) Встроенные курсы КТП
+            if (cls === '5В' || isHome) {
+                if (subjLow.includes('чтен') || (!subjLow && Number(dayId) === 5)) return '5_home_read';
+                return '5_home_rus';
+            }
+            if (cls.startsWith('6')) {
+                if (subjLow.includes('литер') || (!subjLow && (Number(dayId) === 2 || Number(dayId) === 4))) return '6_lit';
+                if (!subjLow || subjLow.includes('русск')) return '6_rus';
+            }
+            if (cls.startsWith('7')) {
+                if (subjLow.includes('литер') || (!subjLow && (Number(dayId) === 2 || Number(dayId) === 4))) return '7_lit';
+                if (!subjLow || subjLow.includes('русск')) return '7_rus';
+            }
+            return null;
+        }
+
         function getAcademicQuarterLabel(dateObj) {
             const t = dateObj.getTime();
-            const q1Start = new Date(2026, 8, 1).getTime();
-            const q1End = new Date(2026, 9, 25).getTime();
-            const q2Start = new Date(2026, 10, 2).getTime();
-            const q2End = new Date(2026, 11, 27).getTime();
-            const q3Start = new Date(2027, 0, 11).getTime();
-            const q3End = new Date(2027, 2, 20).getTime();
-            const q4Start = new Date(2027, 2, 29).getTime();
-            const q4End = new Date(2027, 4, 26).getTime();
-
-            if (t >= q1Start && t <= q1End) return 'I четверть';
-            if (t >= q2Start && t <= q2End) return 'II четверть';
-            if (t >= q3Start && t <= q3End) return 'III четверть';
-            if (t >= q4Start && t <= q4End) return 'IV четверть';
+            const labels = { 1: 'I четверть', 2: 'II четверть', 3: 'III четверть', 4: 'IV четверть' };
+            for (let q = 1; q <= 4; q++) {
+                const [s, e] = getQuarterBounds(q);
+                if (t >= s.getTime() && t <= e.getTime()) return labels[q];
+            }
             return 'Каникулы / Межчетвертной период';
         }
 
@@ -2664,20 +3023,11 @@
                 }
             }
 
-            let courseKey = null;
-            if (cls === '5В' || lesson.shift === 'home') {
-                courseKey = dayId === 5 ? '5_home_read' : '5_home_rus';
-            } else if (cls.startsWith('6')) {
-                courseKey = isLitDay ? '6_lit' : '6_rus';
-            } else if (cls.startsWith('7')) {
-                courseKey = isLitDay ? '7_lit' : '7_rus';
+            const courseKey = resolveKtpCourseKey(cls, subjectName, lesson.shift === 'home', dayId);
+            const list = getKtpList(courseKey);
+            if (!courseKey || !list.length) {
+                return { subjectName, courseKey, ktpEntry: null };
             }
-
-            if (!courseKey || !KTP_DATABASE[courseKey]) {
-                return { subjectName, ktpEntry: null };
-            }
-
-            const list = KTP_DATABASE[courseKey];
             const targetStr = formatDateDDMMYYYY(dateObj);
 
             let foundIdx = list.findIndex(item => item[1] === targetStr);
@@ -2770,7 +3120,70 @@
             });
         }
 
+        function renderDynamicClassFilters() {
+            const bar = document.getElementById('class-filter-bar');
+            if (!bar) return;
+            const classes = Array.from(new Set([
+                ...(state.lessons || []).map(l => (l.className || '').toUpperCase()).filter(Boolean),
+                ...Object.keys(state.rosters || {}).map(c => c.toUpperCase()).filter(Boolean)
+            ]));
+            const colorMap = { '5В': 'text-orange-400', '7Б': 'text-red-400', '6В': 'text-amber-300', '6Г': 'text-yellow-400' };
+            bar.innerHTML = [
+                `<button onclick="setFilterClass('ALL')" data-class-filter="ALL" class="filter-class-btn px-2.5 py-1 rounded-lg text-xs ${state.filterClass === 'ALL' ? 'font-bold bg-amber-400 text-neutral-950 shadow-sm' : 'font-semibold text-zinc-400 hover:bg-neutral-800'} transition">Все классы</button>`,
+                ...classes.map(cls => {
+                    const active = state.filterClass === cls;
+                    const clsTxt = colorMap[cls] || 'text-sky-300';
+                    return `<button onclick="setFilterClass('${escapeJsArg(cls)}')" data-class-filter="${escapeHtml(cls)}" class="filter-class-btn px-2.5 py-1 rounded-lg text-xs ${active ? 'font-bold bg-amber-400 text-neutral-950 shadow-sm' : 'font-semibold ' + clsTxt + ' hover:bg-neutral-800'} transition">${escapeHtml(cls)}</button>`;
+                })
+            ].join('');
+        }
+
+        function countPendingEdumarkThisWeek() {
+            let cnt = 0;
+            const mon = state.selectedMonday;
+            if (!mon) return 0;
+            DAYS_CONFIG.forEach(day => {
+                const dateISO = toInputDateValue(getDateForDayOfWeek(mon, day.id));
+                (state.lessons || []).forEach(l => {
+                    if (Number(l.day) !== day.id) return;
+                    const jStats = getLessonJournalSummary(dateISO, l.id, l.className);
+                    if (jStats.hasData && !isEdumarkSyncedForDate(l.id, dateISO)) cnt++;
+                });
+            });
+            return cnt;
+        }
+
+        function updateEdumarkPendingBtnUI() {
+            const btn = document.getElementById('edumark-pending-btn');
+            const badge = document.getElementById('edumark-pending-badge');
+            const pending = countPendingEdumarkThisWeek();
+            if (badge) {
+                if (pending > 0) {
+                    badge.textContent = String(pending);
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+            if (btn) {
+                btn.className = state.onlyPendingEdumark
+                    ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-sky-400 bg-sky-500 text-neutral-950 text-sm font-bold shadow-sm transition'
+                    : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-800 bg-neutral-950 hover:bg-neutral-800 text-zinc-300 text-sm font-semibold transition';
+            }
+        }
+
+        function toggleOnlyPendingEdumark() {
+            state.onlyPendingEdumark = !state.onlyPendingEdumark;
+            renderAll();
+            if (state.onlyPendingEdumark) {
+                const cnt = countPendingEdumarkThisWeek();
+                showToast(cnt > 0 ? `📋 Показаны уроки, не перенесённые в Edumark (${cnt})` : '✅ Все заполненные уроки недели перенесены в Edumark');
+            }
+        }
+
         function renderAll() {
+            renderDynamicClassFilters();
+            updateEdumarkPendingBtnUI();
             renderWeekHeader();
             renderStatsBar();
             if (typeof renderTomorrowChecklist === 'function') renderTomorrowChecklist();
@@ -2903,7 +3316,14 @@
                 const isToday = (dateISO === todayStr);
 
                 const dayLessons = filtered
-                    .filter(l => Number(l.day) === day.id)
+                    .filter(l => {
+                        if (Number(l.day) !== day.id) return false;
+                        if (state.onlyPendingEdumark) {
+                            const js = getLessonJournalSummary(dateISO, l.id, l.className);
+                            return js.hasData && !isEdumarkSyncedForDate(l.id, dateISO);
+                        }
+                        return true;
+                    })
                     .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
 
                 let html = `
@@ -3183,8 +3603,13 @@
 
                 DAYS_CONFIG.forEach(day => {
                     const dDate = getDateForDayOfWeek(state.selectedMonday, day.id);
+                    const cellDateISO = toInputDateValue(dDate);
                     const cellLessons = filtered.filter(l => {
                         if (l.day !== day.id) return false;
+                        if (state.onlyPendingEdumark) {
+                            const js = getLessonJournalSummary(cellDateISO, l.id, l.className);
+                            if (!js.hasData || isEdumarkSyncedForDate(l.id, cellDateISO)) return false;
+                        }
                         if (row.shift === 'home') return l.shift === 'home';
                         return l.shift === row.shift && Number(l.number) === row.number;
                     });
@@ -3700,6 +4125,11 @@
             const modal = document.getElementById('ktp-browser-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+            const courses = getAllKtpCourses();
+            if (!courses.some(c => c.key === state.ktpBrowserCourse) && courses.length) {
+                state.ktpBrowserCourse = courses[0].key;
+            }
+            renderKtpCourseTabs();
             renderKtpBrowserTable();
             if (window.lucide) lucide.createIcons();
         }
@@ -3710,44 +4140,271 @@
             modal.classList.remove('flex');
         }
 
+        function renderKtpCourseTabs() {
+            const box = document.getElementById('ktp-course-tabs');
+            if (!box) return;
+            const courses = getAllKtpCourses();
+            box.innerHTML = courses.map(c => {
+                const active = c.key === state.ktpBrowserCourse;
+                return `<button type="button" onclick="selectKtpCourse('${escapeJsArg(c.key)}')" data-ktp-tab="${escapeHtml(c.key)}" class="ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-amber-400 text-neutral-950' : 'bg-neutral-800 text-zinc-300 hover:bg-neutral-700'}">${escapeHtml(c.label)} (${c.count} ч)${c.isEdited && c.builtin ? ' ✎' : ''}</button>`;
+            }).join('');
+        }
+
         function selectKtpCourse(courseKey) {
             state.ktpBrowserCourse = courseKey;
-            document.querySelectorAll('.ktp-tab-btn').forEach(btn => {
-                const key = btn.getAttribute('data-ktp-tab');
-                if (key === courseKey) {
-                    btn.className = 'ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-neutral-950';
-                } else {
-                    btn.className = 'ktp-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-neutral-800 text-zinc-300 hover:bg-neutral-700';
-                }
-            });
+            renderKtpCourseTabs();
             renderKtpBrowserTable();
+        }
+
+        function ensureEditableKtpList(courseKey) {
+            if (!state.customKtp) state.customKtp = {};
+            if (!Array.isArray(state.customKtp[courseKey])) {
+                state.customKtp[courseKey] = JSON.parse(JSON.stringify(KTP_DATABASE[courseKey] || []));
+            }
+            return state.customKtp[courseKey];
+        }
+
+        function toggleKtpImportPanel() {
+            const p = document.getElementById('ktp-import-panel');
+            if (!p) return;
+            p.classList.toggle('hidden');
+            const cur = getAllKtpCourses().find(c => c.key === state.ktpBrowserCourse);
+            const lbl = document.getElementById('ktp-import-target-name');
+            if (lbl) lbl.textContent = cur ? cur.label : state.ktpBrowserCourse;
+        }
+
+        function openCreateCustomKtpCourse() {
+            const clsPat = prompt('Для какого класса или параллели создаём КТП? (например: 8А или 8 для всей параллели):', '');
+            if (clsPat === null || !clsPat.trim()) return;
+            const prof = getTeacherProfile();
+            const subj = prompt('Название предмета (точно как в расписании):', prof.subjects[0] || 'Математика');
+            if (subj === null || !subj.trim()) return;
+            const cleanCls = clsPat.trim().toUpperCase();
+            const cleanSubj = subj.trim();
+            const key = `custom_ktp_${Date.now()}`;
+            if (!state.ktpCourseMeta) state.ktpCourseMeta = {};
+            if (!state.customKtp) state.customKtp = {};
+            state.ktpCourseMeta[key] = {
+                label: `${cleanCls} • ${cleanSubj}`,
+                classPattern: cleanCls,
+                subjectName: cleanSubj
+            };
+            state.customKtp[key] = [];
+            state.ktpBrowserCourse = key;
+            saveState();
+            renderKtpCourseTabs();
+            renderKtpBrowserTable();
+            const p = document.getElementById('ktp-import-panel');
+            if (p && p.classList.contains('hidden')) toggleKtpImportPanel();
+            showToast(`Создан курс КТП: ${cleanCls} • ${cleanSubj}. Теперь вставьте строки из Excel!`);
+        }
+
+        function normalizeKtpDateStr(rawDate) {
+            const s = String(rawDate || '').trim();
+            // YYYY-MM-DD -> DD.MM.YYYY
+            const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+            if (iso) return `${iso[3].padStart(2, '0')}.${iso[2].padStart(2, '0')}.${iso[1]}`;
+            // DD.MM.YYYY or DD/MM/YYYY or DD.MM.YY or DD.MM
+            const dm = s.match(/^(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?$/);
+            if (dm) {
+                const dd = dm[1].padStart(2, '0');
+                const mm = dm[2].padStart(2, '0');
+                let yy = dm[3] ? (dm[3].length === 2 ? '20' + dm[3] : dm[3]) : String(inferAcademicYearForMonth(Number(mm)));
+                return `${dd}.${mm}.${yy}`;
+            }
+            return s;
+        }
+
+        function parseKtpImportRows(rawText) {
+            const lines = String(rawText || '').split(/?
+/).map(l => l.trim()).filter(Boolean);
+            const rows = [];
+            let autoNum = 1;
+            for (const line of lines) {
+                let parts = null;
+                if (line.includes('	')) parts = line.split('	').map(x => x.trim());
+                else if (line.includes(';')) parts = line.split(';').map(x => x.trim());
+                else if (line.includes('|')) parts = line.replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+
+                let num = autoNum, dateStr = '', topic = '';
+                if (parts && parts.length >= 3) {
+                    const p0Num = parseInt(parts[0].replace(/[^\d]/g, ''), 10);
+                    if (!isNaN(p0Num) && /\d{1,2}[./-]\d{1,2}/.test(parts[1])) {
+                        num = p0Num;
+                        dateStr = normalizeKtpDateStr(parts[1]);
+                        topic = parts.slice(2).join(' ').trim();
+                    } else if (/\d{1,2}[./-]\d{1,2}/.test(parts[0])) {
+                        dateStr = normalizeKtpDateStr(parts[0]);
+                        topic = parts.slice(1).join(' ').trim();
+                    } else {
+                        continue; // заголовок таблицы
+                    }
+                } else if (parts && parts.length === 2 && /\d{1,2}[./-]\d{1,2}/.test(parts[0])) {
+                    dateStr = normalizeKtpDateStr(parts[0]);
+                    topic = parts[1];
+                } else {
+                    const m = line.match(/^(?:(\d+)[.)]?\s+)?(\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?|\d{4}-\d{2}-\d{2})\s+(.+)$/);
+                    if (!m) continue;
+                    if (m[1]) num = parseInt(m[1], 10);
+                    dateStr = normalizeKtpDateStr(m[2]);
+                    topic = m[3].trim();
+                }
+                if (dateStr && topic) {
+                    rows.push([num, dateStr, topic]);
+                    autoNum = num + 1;
+                }
+            }
+            return rows;
+        }
+
+        function runKtpBulkImport(mode) {
+            const ta = document.getElementById('ktp-import-textarea');
+            if (!ta || !ta.value.trim()) {
+                showToast('Вставьте строки КТП в поле импорта');
+                return;
+            }
+            const parsed = parseKtpImportRows(ta.value);
+            if (!parsed.length) {
+                showToast('Не удалось распознать строки. Формат: № [Tab] ДД.ММ.ГГГГ [Tab] Тема');
+                return;
+            }
+            if (typeof pushAutoSnapshot === 'function') pushAutoSnapshot(`Импорт КТП (${state.ktpBrowserCourse})`);
+            const list = ensureEditableKtpList(state.ktpBrowserCourse);
+            if (mode === 'replace') {
+                state.customKtp[state.ktpBrowserCourse] = parsed;
+            } else {
+                const startNum = list.length + 1;
+                parsed.forEach((r, i) => list.push([r[0] || (startNum + i), r[1], r[2]]));
+            }
+            ta.value = '';
+            saveState();
+            renderKtpCourseTabs();
+            renderKtpBrowserTable();
+            renderAll();
+            showToast(`Импортировано тем КТП: ${parsed.length}`);
+        }
+
+        function addKtpRowInteractive() {
+            const list = ensureEditableKtpList(state.ktpBrowserCourse);
+            const nextNum = list.length + 1;
+            const dateIn = prompt('Дата урока (ДД.ММ.ГГГГ):', formatDateDDMMYYYY(new Date()));
+            if (dateIn === null || !dateIn.trim()) return;
+            const topicIn = prompt('Тема урока по КТП:', '');
+            if (topicIn === null || !topicIn.trim()) return;
+            list.push([nextNum, normalizeKtpDateStr(dateIn), topicIn.trim()]);
+            saveState();
+            renderKtpCourseTabs();
+            renderKtpBrowserTable();
+            renderAll();
+            showToast('Строка добавлена в КТП');
+        }
+
+        function editKtpRowInteractive(rowIdx) {
+            const list = ensureEditableKtpList(state.ktpBrowserCourse);
+            const item = list[rowIdx];
+            if (!item) return;
+            const newDate = prompt(`Дата урока №${item[0]} (ДД.ММ.ГГГГ):`, item[1]);
+            if (newDate === null) return;
+            const newTopic = prompt(`Тема урока №${item[0]}:`, item[2]);
+            if (newTopic === null) return;
+            list[rowIdx] = [item[0], normalizeKtpDateStr(newDate) || item[1], newTopic.trim() || item[2]];
+            saveState();
+            renderKtpCourseTabs();
+            renderKtpBrowserTable();
+            renderAll();
+            showToast('Строка КТП обновлена');
+        }
+
+        function deleteKtpRowInteractive(rowIdx) {
+            const list = ensureEditableKtpList(state.ktpBrowserCourse);
+            if (!list[rowIdx]) return;
+            if (!confirm(`Удалить урок №${list[rowIdx][0]} (${list[rowIdx][1]}) из КТП?`)) return;
+            list.splice(rowIdx, 1);
+            list.forEach((it, idx) => { it[0] = idx + 1; });
+            saveState();
+            renderKtpCourseTabs();
+            renderKtpBrowserTable();
+            renderAll();
+            showToast('Строка удалена из КТП');
+        }
+
+        function resetOrDeleteCurrentKtpCourse() {
+            const key = state.ktpBrowserCourse;
+            const isBuiltin = Boolean(BUILTIN_KTP_META[key]);
+            if (isBuiltin) {
+                if (!confirm('Вернуть этот встроенный курс КТП к исходному виду?')) return;
+                if (state.customKtp) delete state.customKtp[key];
+                showToast('Курс КТП сброшен к исходному');
+            } else {
+                if (!confirm('Удалить этот пользовательский курс КТП целиком?')) return;
+                if (state.customKtp) delete state.customKtp[key];
+                if (state.ktpCourseMeta) delete state.ktpCourseMeta[key];
+                const left = getAllKtpCourses();
+                state.ktpBrowserCourse = left.length ? left[0].key : '6_rus';
+                showToast('Пользовательский курс КТП удалён');
+            }
+            saveState();
+            renderKtpCourseTabs();
+            renderKtpBrowserTable();
+            renderAll();
+        }
+
+        function copyCurrentKtpForExcel() {
+            const list = getKtpList(state.ktpBrowserCourse);
+            if (!list.length) {
+                showToast('В этом курсе пока нет строк');
+                return;
+            }
+            const tsv = ['№	Дата	Тема урока', ...list.map(r => `${r[0]}	${r[1]}	${r[2]}`)].join('
+');
+            copyTextSafe(tsv);
+            showToast(`Скопировано строк КТП: ${list.length} (можно вставить в Excel)`);
         }
 
         function renderKtpBrowserTable() {
             const tbody = document.getElementById('ktp-browser-tbody');
             if (!tbody) return;
-            const list = KTP_DATABASE[state.ktpBrowserCourse] || [];
-            const query = (document.getElementById('ktp-search-input')?.value || '').toLowerCase().trim();
+            const list = getKtpList(state.ktpBrowserCourse);
+            const curCourse = getAllKtpCourses().find(c => c.key === state.ktpBrowserCourse);
+            const statusLbl = document.getElementById('ktp-course-status-label');
+            const resetBtn = document.getElementById('ktp-reset-course-btn');
+            const impTarget = document.getElementById('ktp-import-target-name');
+            if (impTarget && curCourse) impTarget.textContent = curCourse.label;
+            if (statusLbl && curCourse) {
+                statusLbl.textContent = `${curCourse.label} • Тем: ${list.length}${curCourse.isEdited ? (curCourse.builtin ? ' • Изменено вами' : ' • Пользовательский курс') : ' • Базовый шаблон'}`;
+            }
+            if (resetBtn && curCourse) {
+                if (curCourse.isEdited) {
+                    resetBtn.classList.remove('hidden');
+                    resetBtn.textContent = curCourse.builtin ? '↺ Сбросить к базовому' : '🗑 Удалить курс';
+                } else {
+                    resetBtn.classList.add('hidden');
+                }
+            }
 
+            const query = (document.getElementById('ktp-search-input')?.value || '').toLowerCase().trim();
+            const indexed = list.map((item, origIdx) => ({ item, origIdx }));
             const filtered = query
-                ? list.filter(item => String(item[0]).includes(query) || item[1].toLowerCase().includes(query) || item[2].toLowerCase().includes(query))
-                : list;
+                ? indexed.filter(({ item }) => String(item[0]).includes(query) || String(item[1]).toLowerCase().includes(query) || String(item[2]).toLowerCase().includes(query))
+                : indexed;
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-zinc-500">По запросу ничего не найдено</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-zinc-500">Тем пока нет. Нажмите «Импорт КТП» или «+ Добавить строку» выше.</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = filtered.map(item => {
+            tbody.innerHTML = filtered.map(({ item, origIdx }) => {
                 const isSum = /СОР|СОЧ/i.test(item[2]);
                 const isoDate = toInputDateValue(parseDDMMYYYY(item[1]));
                 return `
                     <tr class="hover:bg-neutral-900/90 transition">
-                        <td class="py-2.5 px-3 font-bold text-amber-400">${item[0]}</td>
-                        <td class="py-2.5 px-3 text-zinc-300 tabular-nums">${item[1]}</td>
-                        <td class="py-2.5 px-3 ${isSum ? 'text-red-300 font-semibold' : 'text-zinc-200'}">${escapeHtml(item[2])}</td>
-                        <td class="py-2.5 px-3 text-right">
-                            <button onclick="jumpToDate('${isoDate}'); closeKtpBrowserModal();" class="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/30 text-xs font-bold transition">
+                        <td class="py-2 px-3 font-bold text-amber-400">${item[0]}</td>
+                        <td class="py-2 px-3 text-zinc-300 tabular-nums">${escapeHtml(item[1])}</td>
+                        <td class="py-2 px-3 ${isSum ? 'text-red-300 font-semibold' : 'text-zinc-200'}">${escapeHtml(item[2])}</td>
+                        <td class="py-2 px-3 text-right whitespace-nowrap space-x-1">
+                            <button type="button" onclick="editKtpRowInteractive(${origIdx})" class="px-2 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-700 text-zinc-300 hover:text-amber-300 border border-zinc-700 text-xs transition" title="Редактировать дату/тему">✏️</button>
+                            <button type="button" onclick="deleteKtpRowInteractive(${origIdx})" class="px-2 py-1 rounded-lg bg-neutral-900 hover:bg-red-600 text-zinc-400 hover:text-white border border-zinc-700 text-xs transition" title="Удалить строку">🗑</button>
+                            <button type="button" onclick="jumpToDate('${isoDate}'); closeKtpBrowserModal();" class="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/30 text-xs font-bold transition">
                                 Перейти
                             </button>
                         </td>
@@ -3756,11 +4413,262 @@
             }).join('');
         }
 
+        // ==========================================
+        // 10.5. ПРОФИЛЬ УЧИТЕЛЯ И МАСТЕР ПЕРВОГО ЗАПУСКА (V19)
+        // ==========================================
+        function applyProfileToUI() {
+            const p = getTeacherProfile();
+            document.title = `Личный кабинет учителя — Расписание и КТП (${p.academicYear})`;
+            const sub = document.getElementById('sidebar-profile-subtitle');
+            if (sub) sub.textContent = `${p.shortName} • ${p.academicYear}`;
+            const hdrBadge = document.getElementById('header-school-badge');
+            if (hdrBadge) hdrBadge.textContent = p.schoolName;
+            const foot = document.getElementById('footer-school-label');
+            if (foot) foot.textContent = `${p.schoolFull} • Личный органайзер учителя`;
+            const repBadge = document.getElementById('reports-school-badge');
+            if (repBadge) repBadge.textContent = `${p.schoolName} • Шаблон анализа`;
+            const ktpTitle = document.getElementById('ktp-modal-title-year');
+            if (ktpTitle) ktpTitle.textContent = `Календарно-тематическое планирование (${p.academicYear})`;
+
+            // Обновляем списки предметов в фильтрах и подсказках
+            const allSubjects = Array.from(new Set([
+                ...p.subjects,
+                ...(state.lessons || []).map(l => l.subject).filter(Boolean)
+            ]));
+            const dl = document.getElementById('subject-suggestions');
+            if (dl) dl.innerHTML = allSubjects.map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
+            const repSel = document.getElementById('reports-subject-filter');
+            if (repSel) {
+                const cur = repSel.value || 'ALL';
+                repSel.innerHTML = `<option value="ALL">Все предметы класса</option>` + allSubjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+                if (allSubjects.includes(cur)) repSel.value = cur;
+            }
+            const qSel = document.getElementById('quarter-subject-select');
+            if (qSel) {
+                const cur = qSel.value;
+                qSel.innerHTML = allSubjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+                if (allSubjects.includes(cur)) qSel.value = cur;
+            }
+            // Подсказки классов
+            const allClasses = Array.from(new Set([
+                ...(state.lessons || []).map(l => l.className).filter(Boolean),
+                ...Object.keys(state.rosters || {})
+            ]));
+            const cDl = document.getElementById('class-suggestions');
+            if (cDl) cDl.innerHTML = allClasses.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+        }
+
+        function openProfileModal() {
+            const p = getTeacherProfile();
+            const setV = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+            setV('prof-full-name', p.fullName === 'Учитель' ? '' : p.fullName);
+            setV('prof-short-name', p.shortName === 'Педагог' ? '' : p.shortName);
+            setV('prof-school-name', p.schoolName);
+            setV('prof-city', p.city);
+            setV('prof-academic-year', p.academicYear);
+            setV('prof-subjects', p.subjects.join(', '));
+            for (let q = 1; q <= 4; q++) {
+                const [s, e] = getQuarterBounds(q);
+                setV(`prof-q${q}-start`, toInputDateValue(s));
+                setV(`prof-q${q}-end`, toInputDateValue(e));
+            }
+            const m = document.getElementById('profile-modal');
+            if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeProfileModal() {
+            const m = document.getElementById('profile-modal');
+            if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+        }
+
+        function saveProfileForm(e) {
+            e.preventDefault();
+            const fullName = (document.getElementById('prof-full-name')?.value || '').trim() || 'Учитель';
+            const shortIn = (document.getElementById('prof-short-name')?.value || '').trim();
+            const schoolName = (document.getElementById('prof-school-name')?.value || '').trim() || 'Общеобразовательная школа';
+            const city = (document.getElementById('prof-city')?.value || '').trim();
+            const academicYear = (document.getElementById('prof-academic-year')?.value || '').trim() || '2026–2027';
+            const subjRaw = (document.getElementById('prof-subjects')?.value || '').trim();
+            const subjects = subjRaw ? subjRaw.split(/[,;
+]+/).map(s => s.trim()).filter(Boolean) : DEFAULT_PROFILE.subjects;
+            const quarters = {};
+            for (let q = 1; q <= 4; q++) {
+                const s = document.getElementById(`prof-q${q}-start`)?.value || DEFAULT_PROFILE.quarters[q][0];
+                const en = document.getElementById(`prof-q${q}-end`)?.value || DEFAULT_PROFILE.quarters[q][1];
+                quarters[q] = [s, en];
+            }
+            state.profile = {
+                fullName,
+                shortName: shortIn || makeShortTeacherName(fullName),
+                schoolName,
+                city,
+                academicYear,
+                subjects,
+                quarters,
+                onboardingDone: true
+            };
+            saveState();
+            applyProfileToUI();
+            renderAll();
+            if (state.activeMainSection === 'grades_reports') renderGradesAndReportsSection();
+            closeProfileModal();
+            showToast('✅ Профиль и настройки школы сохранены');
+        }
+
+        let _onbStep = 1;
+        function openOnboardingModal(forceOpen = false) {
+            if (!forceOpen && state.profile && state.profile.onboardingDone) return;
+            _onbStep = 1;
+            const p = getTeacherProfile();
+            const setV = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+            setV('onb-full-name', p.fullName === 'Учитель' ? '' : p.fullName);
+            setV('onb-school-name', p.schoolName === 'Общеобразовательная школа' ? '' : p.schoolName);
+            setV('onb-city', p.city);
+            setV('onb-year', p.academicYear);
+            setV('onb-subjects', p.subjects.join(', '));
+            renderOnbStepUI();
+            const m = document.getElementById('onboarding-modal');
+            if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeOnboardingModal(markDone = true) {
+            if (markDone) {
+                state.profile = { ...getTeacherProfile(), onboardingDone: true };
+                saveState();
+            }
+            const m = document.getElementById('onboarding-modal');
+            if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+        }
+
+        function renderOnbStepUI() {
+            const titles = {
+                1: 'Шаг 1 из 3 • Профиль педагога и школа',
+                2: 'Шаг 2 из 3 • Ваши классы и списки учеников',
+                3: 'Шаг 3 из 3 • Базовое расписание уроков'
+            };
+            const sub = document.getElementById('onb-step-subtitle');
+            if (sub) sub.textContent = titles[_onbStep] || '';
+            for (let s = 1; s <= 3; s++) {
+                const el = document.getElementById(`onb-step-${s}`);
+                const ind = document.getElementById(`onb-ind-${s}`);
+                if (el) el.classList.toggle('hidden', s !== _onbStep);
+                if (ind) ind.className = `flex-1 h-1.5 rounded-full ${s <= _onbStep ? 'bg-amber-400' : 'bg-zinc-800'}`;
+            }
+            const prevBtn = document.getElementById('onb-prev-btn');
+            const nextBtn = document.getElementById('onb-next-btn');
+            if (prevBtn) prevBtn.classList.toggle('hidden', _onbStep === 1);
+            if (nextBtn) nextBtn.textContent = _onbStep === 3 ? 'Завершить ✓' : 'Далее →';
+            if (_onbStep === 2) renderOnbClassesSummary();
+            if (_onbStep === 3) renderOnbLessonsSummary();
+        }
+
+        function onbGoStep(delta) {
+            if (_onbStep === 1 && delta > 0) {
+                const fn = (document.getElementById('onb-full-name')?.value || '').trim();
+                const sn = (document.getElementById('onb-school-name')?.value || '').trim();
+                const ct = (document.getElementById('onb-city')?.value || '').trim();
+                const yr = (document.getElementById('onb-year')?.value || '').trim();
+                const sb = (document.getElementById('onb-subjects')?.value || '').trim();
+                const cur = getTeacherProfile();
+                state.profile = {
+                    ...cur,
+                    fullName: fn || cur.fullName,
+                    shortName: fn ? makeShortTeacherName(fn) : cur.shortName,
+                    schoolName: sn || cur.schoolName,
+                    city: ct || cur.city,
+                    academicYear: yr || cur.academicYear,
+                    subjects: sb ? sb.split(/[,;
+]+/).map(x => x.trim()).filter(Boolean) : cur.subjects
+                };
+                saveState();
+                applyProfileToUI();
+            }
+            if (_onbStep === 3 && delta > 0) {
+                closeOnboardingModal(true);
+                applyProfileToUI();
+                renderAll();
+                showToast('🎉 Портал настроен и готов к работе!');
+                return;
+            }
+            _onbStep = Math.max(1, Math.min(3, _onbStep + delta));
+            renderOnbStepUI();
+        }
+
+        function onbAddClassWithRoster() {
+            const clsInp = document.getElementById('onb-class-name');
+            const rosInp = document.getElementById('onb-class-roster');
+            const cls = (clsInp?.value || '').trim().toUpperCase();
+            if (!cls) { showToast('Укажите название класса (например, 8А)'); return; }
+            const names = (rosInp?.value || '').split(/?
+/).map(s => s.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean);
+            state.rosters[cls] = names.map((name, idx) => ({ id: `${cls}_st_${Date.now()}_${idx}`, name }));
+            if (clsInp) clsInp.value = '';
+            if (rosInp) rosInp.value = '';
+            saveState();
+            renderOnbClassesSummary();
+            showToast(`Класс ${cls} сохранён (${names.length} уч.)`);
+        }
+
+        function renderOnbClassesSummary() {
+            const box = document.getElementById('onb-classes-summary');
+            if (!box) return;
+            const keys = Object.keys(state.rosters || {});
+            if (!keys.length) {
+                box.innerHTML = '<span class="text-zinc-500">Классы ещё не добавлены</span>';
+                return;
+            }
+            box.innerHTML = keys.map(c => `<span class="px-2.5 py-1 rounded-lg bg-neutral-950 border border-zinc-800 text-amber-300 font-bold">${escapeHtml(c)}: ${(state.rosters[c] || []).length} уч.</span>`).join('');
+        }
+
+        function onbClearDefaultLessons() {
+            if (!confirm('Очистить текущее расписание, чтобы составить своё с нуля?')) return;
+            state.lessons = [];
+            saveState();
+            renderOnbLessonsSummary();
+            showToast('Расписание очищено');
+        }
+
+        function onbAddScheduleLesson() {
+            const day = Number(document.getElementById('onb-les-day')?.value || 1);
+            const start = document.getElementById('onb-les-start')?.value || '08:00';
+            const cls = (document.getElementById('onb-les-class')?.value || '').trim().toUpperCase();
+            const subj = (document.getElementById('onb-les-subj')?.value || '').trim();
+            if (!cls) { showToast('Укажите класс'); return; }
+            const startM = timeToMinutes(start);
+            const shift = startM < 13 * 60 + 30 ? '1' : '2';
+            state.lessons.push({
+                id: `custom-${Date.now()}-${Math.floor(Math.random()*1000)}`,
+                day, shift, number: 1, start, end: minutesToTime(startM + 40),
+                className: cls, subject: subj, note: '', completed: false
+            });
+            if (!state.rosters[cls]) state.rosters[cls] = [];
+            saveState();
+            renderOnbLessonsSummary();
+            showToast(`Добавлен урок: ${cls} (${start})`);
+        }
+
+        function renderOnbLessonsSummary() {
+            const box = document.getElementById('onb-lessons-summary');
+            if (!box) return;
+            if (!state.lessons.length) {
+                box.textContent = 'Уроков пока нет — добавьте их выше или позже на главной странице.';
+                return;
+            }
+            const dayShort = { 1: 'Пн', 2: 'Вт', 3: 'Ср', 4: 'Чт', 5: 'Пт' };
+            box.innerHTML = state.lessons
+                .slice()
+                .sort((a, b) => Number(a.day) - Number(b.day) || timeToMinutes(a.start) - timeToMinutes(b.start))
+                .map(l => `<div>• <strong>${dayShort[l.day] || l.day}</strong> ${l.start}–${l.end} — <span class="text-amber-300 font-bold">${escapeHtml(l.className)}</span> ${escapeHtml(l.subject || '')}</div>`)
+                .join('');
+        }
+
         function exportSchedule() {
             const mon = state.selectedMonday;
             const fri = getDateForDayOfWeek(mon, 5);
             const lines = [
-                `РАСПИСАНИЕ И КТП УЧИТЕЛЯ (ХОМИН Р.В., КГУ «ОШ № 48»)`,
+                `РАСПИСАНИЕ И КТП УЧИТЕЛЯ (${getTeacherProfile().shortName.toUpperCase()}, ${getTeacherProfile().schoolName.toUpperCase()})`,
                 `Учебная неделя: ${formatDateDDMMYYYY(mon)} — ${formatDateDDMMYYYY(fri)} (${getAcademicQuarterLabel(mon)})`,
                 `====================================================================`,
                 ``
@@ -4629,7 +5537,7 @@
                     : `ВЕДОМОСТЬ УРОКА (10-БАЛЛЬНАЯ СИСТЕМА ФО)`,
                 `Класс: ${ctx.className} | Предмет: ${ctx.subjectName} | Дата: ${ctx.dateDisplay}`,
                 `${ctx.ktpTopic}`,
-                `Учитель: Хомин Р.В.`,
+                `Учитель: ${getTeacherProfile().shortName}`,
                 `============================================================`,
                 ``
             ];
@@ -4669,7 +5577,7 @@
         let assistantHistory = [
             {
                 role: 'bot',
-                text: 'Здравствуйте, Руслан Витальевич! Я умею работать с расписанием, журналом, заданиями и таблицами оценок по датам (текстом и по фото):\n• Таблица из Excel / Кунделик: вставьте прямо сюда с датами в шапке — разнесу оценки по всем датам!\n• Построчно: «7Б оценки:\n02.12 Иванова 9, Петров 8\n04.12 Иванова 10, Смирнов Н»\n• Задание: «В понедельник 7Б задание в журнал: § 14, упр. 112»\n• Очистка: «Очисти журнал 07.12.2026 7Б»\n• Или прикрепите фото журнала / тетради (Ctrl+V).'
+                text: 'Здравствуйте! Я умею работать с расписанием, журналом, заданиями и таблицами оценок по датам (текстом и по фото):\n• Таблица из Excel / Кунделик: вставьте прямо сюда с датами в шапке — разнесу оценки по всем датам!\n• Построчно: «7Б оценки:\n02.12 Иванова 9, Петров 8\n04.12 Иванова 10, Смирнов Н»\n• Задание: «В понедельник 7Б задание в журнал: § 14, упр. 112»\n• Очистка: «Очисти журнал 07.12.2026 7Б»\n• Или прикрепите фото журнала / тетради (Ctrl+V).'
             }
         ];
         let assistantPendingImages = [];
@@ -5531,7 +6439,7 @@
                 .join(' | ');
 
             const sysPrompt = [
-                'Ты умный помощник учителя в портале расписания и журнала (КГУ «ОШ № 48», 2026–2027 учебный год: сентябрь–декабрь = 2026, январь–май = 2027).',
+                `Ты умный помощник учителя в портале расписания и журнала (${getTeacherProfile().schoolName}, ${getTeacherProfile().academicYear} учебный год).`,
                 `Списки учеников по классам: ${rosterHint}.`,
                 `Текущая открытая неделя начинается в понедельник: ${state.selectedMonday ? toInputDateValue(state.selectedMonday) : ''}.`,
                 'КРИТИЧЕСКИ ВАЖНО ПРО ДАТЫ:',
@@ -5965,7 +6873,7 @@
         let aiCoachChatHistory = [
             {
                 role: 'model',
-                text: 'Здравствуйте, Руслан Витальевич! Я ваш педагогический ИИ-методист.\n\nВыберите проведённый урок слева и нажмите «Начать разбор урока» — я задам несколько коротких вопросов о том, как прошло занятие, сохраню выводы в память и буду опираться на них (а также на привязанные вами конспекты и источники из Gemini), чтобы помогать вам на следующих уроках.'
+                text: 'Здравствуйте! Я ваш педагогический ИИ-методист.\n\nВыберите проведённый урок слева и нажмите «Начать разбор урока» — я задам несколько коротких вопросов о том, как прошло занятие, сохраню выводы в память и буду опираться на них (а также на привязанные вами конспекты и источники из Gemini), чтобы помогать вам на следующих уроках.'
             }
         ];
 
@@ -6229,7 +7137,7 @@
             const goalsBlock = lessonMat && lessonMat.goals ? `\nЦЕЛИ УРОКА / КСП:\n${lessonMat.goals.slice(0, 1200)}` : '';
 
             const systemPrompt = [
-                'Ты опытный, доброжелательный педагогический методист и наставник учителя русского языка и литературы (Хомина Руслана Витальевича, КГУ «ОШ № 48», Казахстан).',
+                `Ты опытный, доброжелательный педагогический методист и наставник педагога (${getTeacherProfile().fullName}, ${getTeacherProfile().schoolFull}, предметы: ${getTeacherProfile().subjects.join(', ')}).`,
                 'Твоя задача: проводить рефлексию после уроков (задавать 2–3 точных, живых вопроса о том, как прошёл урок, что удалось, где возникли сложности у учеников), а также давать практические советы к следующим занятиям.',
                 'Обязательно опирайся на реальные данные журнала (если они есть), цели КСП, привязанные источники учителя и память прошлых уроков.',
                 ctx ? `Текущий выбранный урок: ${ctx.dayName} (${ctx.dateDisplay}), класс ${ctx.className}, предмет "${ctx.subjectName}", тема КТП: "${ctx.topic}".` : '',
@@ -6833,10 +7741,26 @@
             showToast('Сдвиги КТП сброшены');
         }
 
+        function getDynamicKtpOffsetSlots() {
+            const seen = new Set();
+            const slots = [];
+            (state.lessons || []).forEach(l => {
+                const dObj = getDateForDayOfWeek(state.selectedMonday || new Date(), l.day);
+                const info = getLessonKtpInfo(l, dObj);
+                if (!info.courseKey) return;
+                const cls = (l.className || '').toUpperCase();
+                const key = `${cls}_${info.courseKey}`;
+                if (seen.has(key)) return;
+                seen.add(key);
+                slots.push({ key, label: `${cls}${l.shift === 'home' ? ' (Надомное)' : ''} • ${info.subjectName}` });
+            });
+            return slots.length > 0 ? slots : KTP_OFFSET_SLOTS;
+        }
+
         function renderKtpOffsetList() {
             const box = document.getElementById('ktp-offset-list');
             if (!box) return;
-            box.innerHTML = KTP_OFFSET_SLOTS.map(slot => {
+            box.innerHTML = getDynamicKtpOffsetSlots().map(slot => {
                 const val = Number((state.ktpOffsets && state.ktpOffsets[slot.key]) || 0);
                 const valText = val > 0 ? `+${val}` : String(val);
                 const valCls = val === 0 ? 'text-zinc-400' : 'text-amber-300 font-extrabold';
@@ -6856,10 +7780,19 @@
         // --- Сводная ведомость четверти ---
         function getQuarterBounds(qNum) {
             const q = Number(qNum);
-            if (q === 1) return [new Date(2026, 8, 1), new Date(2026, 9, 25)];
-            if (q === 2) return [new Date(2026, 10, 2), new Date(2026, 11, 27)];
-            if (q === 3) return [new Date(2027, 0, 11), new Date(2027, 2, 20)];
-            return [new Date(2027, 2, 29), new Date(2027, 4, 26)];
+            const prof = getTeacherProfile();
+            const defaults = {
+                1: [new Date(2026, 8, 1), new Date(2026, 9, 25)],
+                2: [new Date(2026, 10, 2), new Date(2026, 11, 27)],
+                3: [new Date(2027, 0, 11), new Date(2027, 2, 20)],
+                4: [new Date(2027, 2, 29), new Date(2027, 4, 26)]
+            };
+            const fb = defaults[q] || defaults[4];
+            const pair = prof.quarters && prof.quarters[q];
+            if (Array.isArray(pair) && pair.length >= 2) {
+                return [parseIsoLocal(pair[0], fb[0]), parseIsoLocal(pair[1], fb[1])];
+            }
+            return fb;
         }
 
         function getQuarterNumberFromISO(dateISO) {
@@ -7379,6 +8312,8 @@
             if (e.key !== 'Escape') return;
             const modalClosers = [
                 ['board-mode-modal', closeBoardMode],
+                ['onboarding-modal', () => closeOnboardingModal(false)],
+                ['profile-modal', closeProfileModal],
                 ['cloud-auth-modal', closeCloudAuthModal],
                 ['cloud-conflict-modal', closeCloudConflictModal],
                 ['snapshots-modal', closeSnapshotsModal],
@@ -7631,7 +8566,11 @@
                                     <button type="button" onclick="openStudentCardModal('${cls}', '${st.id}')" class="hover:text-amber-300 underline decoration-dotted decoration-zinc-600 underline-offset-2">${escapeHtml(st.name)}</button>
                                 </td>
                                 ${sumCells}
-                                <td class="py-1.5 px-2 text-center border-l border-zinc-700 text-xs tabular-nums text-zinc-200">${qCalc.finalPct !== null ? `${qCalc.finalPct}%` : '—'}</td>
+                                <td class="py-1.5 px-2 text-center border-l border-zinc-700 text-xs tabular-nums text-zinc-200">
+                                    ${qCalc.finalPct !== null ? `${qCalc.finalPct}%` : '—'}
+                                    ${qCalc.finalPct !== null && qCalc.finalPct >= 62 && qCalc.finalPct <= 64 ? `<span class="ml-1 px-1 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[9px] font-extrabold" title="До четвёрки (65%) не хватает ${65 - qCalc.finalPct}% — можно вытянуть одним ФО!">↑4</span>` : ''}
+                                    ${qCalc.finalPct !== null && qCalc.finalPct >= 82 && qCalc.finalPct <= 84 ? `<span class="ml-1 px-1 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-extrabold" title="До пятёрки (85%) не хватает ${85 - qCalc.finalPct}% — можно вытянуть одним ФО!">↑5</span>` : ''}
+                                </td>
                                 <td class="py-1.5 px-2 text-center border-l border-zinc-800">
                                     <span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold ${qMarkCls}">${qCalc.mark}</span>
                                 </td>
@@ -7913,7 +8852,7 @@
                 <div style="margin-bottom:14px;line-height:1.65;">
                     <div><strong>Класс:</strong> ${escapeHtml(className)}</div>
                     <div><strong>Количество учащихся:</strong> ${students.length}</div>
-                    <div><strong>Педагог:</strong> Хомин Руслан Витальевич</div>
+                    <div><strong>Педагог:</strong> ${escapeHtml(getTeacherProfile().fullName)}</div>
                     <div><strong>Цель:</strong> Анализ результатов СОР и СОЧ</div>
                 </div>
 
@@ -7980,7 +8919,7 @@
 
                 <div style="margin-top:28px;display:flex;justify-content:space-between;gap:20px;font-size:12px;border-top:1px solid #e5e7eb;padding-top:14px;">
                     <div>Дата ____________________________</div>
-                    <div>Педагог: Хомин Руслан Витальевич ____________________________</div>
+                    <div>Педагог: ${escapeHtml(getTeacherProfile().fullName)} ____________________________</div>
                 </div>
             `;
 
@@ -8262,7 +9201,7 @@
                     Отчёт по успеваемости и % качества знаний (${qNum} четверть${subjFilter !== 'ALL' ? ', ' + escapeHtml(subjFilter) : ', все предметы'})
                 </div>
                 <div style="font-size:12px;color:#374151;margin-bottom:12px;">
-                    КГУ «ОШ № 48», г. Караганда • Педагог: Хомин Руслан Витальевич
+                    ${escapeHtml(getTeacherProfile().schoolFull)} • Педагог: ${escapeHtml(getTeacherProfile().fullName)}
                 </div>
                 <table style="width:100%;border-collapse:collapse;font-size:12px;">
                     <thead>
@@ -8618,17 +9557,9 @@
             });
 
             // 2) Подтягиваем плановые СОР/СОЧ из КТП (если учитель не пометил дату как обычный урок ФО)
-            const cls = (className || '').toUpperCase();
-            let courseKey = null;
-            if (cls === '5В') {
-                courseKey = subjectName === 'Чтение и развитие речи' ? '5_home_read' : '5_home_rus';
-            } else if (cls.startsWith('6')) {
-                courseKey = subjectName === 'Русская литература' ? '6_lit' : '6_rus';
-            } else if (cls.startsWith('7')) {
-                courseKey = subjectName === 'Русская литература' ? '7_lit' : '7_rus';
-            }
-
-            const ktpList = (courseKey && KTP_DATABASE[courseKey]) ? KTP_DATABASE[courseKey] : [];
+            const isHomeCls = (state.lessons || []).some(l => l.className === className && l.shift === 'home');
+            const courseKey = resolveKtpCourseKey(className, subjectName, isHomeCls, 1);
+            const ktpList = getKtpList(courseKey);
             ktpList.forEach(item => {
                 const topic = item[2] || '';
                 if (!/СОР|СОЧ/i.test(topic)) return;
@@ -8978,6 +9909,9 @@
                 version: 'portal-2026-2027-backup',
                 exportedAt: new Date().toISOString(),
                 data: {
+                    profile: state.profile,
+                    customKtp: state.customKtp,
+                    ktpCourseMeta: state.ktpCourseMeta,
                     lessons: state.lessons,
                     rosters: state.rosters,
                     journalRecords: state.journalRecords,
@@ -9018,6 +9952,9 @@
                     const parsed = JSON.parse(String(reader.result || '{}'));
                     const d = parsed.data || parsed;
                     if (!d || typeof d !== 'object') throw new Error('Неверный формат файла');
+                    if (d.profile && typeof d.profile === 'object') state.profile = { ...JSON.parse(JSON.stringify(DEFAULT_PROFILE)), ...d.profile };
+                    if (d.customKtp && typeof d.customKtp === 'object') state.customKtp = d.customKtp;
+                    if (d.ktpCourseMeta && typeof d.ktpCourseMeta === 'object') state.ktpCourseMeta = d.ktpCourseMeta;
                     if (Array.isArray(d.lessons) && d.lessons.length > 0) state.lessons = deduplicateLessonsList(d.lessons);
                     if (d.rosters) state.rosters = d.rosters;
                     if (d.journalRecords) state.journalRecords = d.journalRecords;
@@ -9031,6 +9968,7 @@
                     if (Array.isArray(d.aiReflections)) state.aiReflections = d.aiReflections;
                     if (Array.isArray(d.aiSources)) state.aiSources = d.aiSources;
                     saveState();
+                    applyProfileToUI();
                     renderAll();
                     if (state.activeMainSection === 'grades_reports') renderGradesAndReportsSection();
                     if (state.activeMainSection === 'drive') renderDriveRepository();
@@ -9878,7 +10816,7 @@
                 lines.push('• Заметки с уроков:');
                 lines.push(...recentComments);
             }
-            lines.push('С уважением, Хомин Р.В.');
+            lines.push(`С уважением, ${getTeacherProfile().shortName}`);
             copyTextSafe(lines.join('\n'));
             showToast('📱 Сводка для родителя скопирована в буфер');
         }
@@ -9931,6 +10869,8 @@
             const lowRisk = [];
             const highAbsences = [];
             const ungradedAlert = [];
+            const borderline = [];
+            const sorDebtors = [];
 
             classes.forEach(cls => {
                 const students = state.rosters[cls] || [];
@@ -9941,12 +10881,37 @@
                     const entries = computeQuarterEntries(cls, qNum, subj);
                     if (!entries.length) return;
                     const foEntriesCount = entries.filter(e => e.kind === 'FO').length;
+                    const sumEntries = entries.filter(e => e.kind === 'SOR' || e.kind === 'SOCH');
+
+                    // Должники по уже проведённым СОР/СОЧ (класс писал, а у ученика нет балла)
+                    sumEntries.forEach(se => {
+                        const recMap = se.recMap || {};
+                        const wroteCount = Object.values(recMap).filter(r => r && typeof r.sorGrade === 'number').length;
+                        if (wroteCount === 0) return;
+                        students.forEach(st => {
+                            const r = recMap[st.id];
+                            if (!r || typeof r.sorGrade !== 'number') {
+                                sorDebtors.push({
+                                    cls, subj, stId: st.id, name: st.name,
+                                    kind: se.kind === 'SOCH' ? 'СОЧ' : 'СОР',
+                                    dateShort: se.dateShort,
+                                    wasAbsent: Boolean(r && r.status === 'absent')
+                                });
+                            }
+                        });
+                    });
+
                     students.forEach(st => {
                         const calc = calcStudentQuarterGrade(st.id, entries);
                         if (calc.finalPct !== null && calc.finalPct < 50) {
                             lowRisk.push({ cls, subj, stId: st.id, name: st.name, pct: calc.finalPct, mark: calc.mark });
                         } else if (calc.foAvg !== '—' && parseFloat(calc.foAvg) < 5) {
                             lowRisk.push({ cls, subj, stId: st.id, name: st.name, pct: Math.round(parseFloat(calc.foAvg) * 10), mark: 'ФО<' + 5 });
+                        }
+                        if (calc.finalPct !== null && ((calc.finalPct >= 62 && calc.finalPct <= 64) || (calc.finalPct >= 82 && calc.finalPct <= 84))) {
+                            const targetMark = calc.finalPct >= 82 ? '5' : '4';
+                            const needPct = (calc.finalPct >= 82 ? 85 : 65) - calc.finalPct;
+                            borderline.push({ cls, subj, stId: st.id, name: st.name, pct: calc.finalPct, targetMark, needPct });
                         }
                         if (calc.absences >= 3) {
                             highAbsences.push({ cls, subj, stId: st.id, name: st.name, absences: calc.absences });
@@ -9958,9 +10923,9 @@
                 });
             });
 
-            window._lastRiskSnapshot = { qNum, lowRisk, highAbsences, ungradedAlert };
+            window._lastRiskSnapshot = { qNum, lowRisk, highAbsences, ungradedAlert, borderline, sorDebtors };
 
-            if (!lowRisk.length && !highAbsences.length && !ungradedAlert.length) {
+            if (!lowRisk.length && !highAbsences.length && !ungradedAlert.length && !borderline.length && !sorDebtors.length) {
                 box.innerHTML = '';
                 return;
             }
@@ -9968,36 +10933,57 @@
             box.innerHTML = `
                 <div class="bg-neutral-900 border border-red-500/35 rounded-2xl p-4 space-y-3 shadow-md">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <span class="px-2 py-0.5 rounded-lg bg-red-600/20 text-red-300 border border-red-500/35 text-xs font-extrabold">⚠️ Зона внимания (${qNum} четв.)</span>
-                            <span class="text-xs text-zinc-400">Автоматический мониторинг по журналу</span>
+                            <span class="text-xs text-zinc-400">Автоматический мониторинг по журналу, долгам СОР/СОЧ и пограничным оценкам</span>
                         </div>
-                        <button type="button" onclick="copyRiskMonitorReport()" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 text-xs font-bold transition">📋 Скопировать сводку</button>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            ${sorDebtors.length ? `<button type="button" onclick="copySorDebtorsReport()" class="px-3 py-1 rounded-lg bg-red-600/20 hover:bg-red-600 text-red-200 hover:text-white border border-red-500/40 text-xs font-bold transition">📌 Должники СОР/СОЧ (${sorDebtors.length})</button>` : ''}
+                            <button type="button" onclick="copyRiskMonitorReport()" class="px-3 py-1 rounded-lg bg-neutral-800 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/35 text-xs font-bold transition">📋 Скопировать сводку</button>
+                        </div>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 text-xs">
+                        <div class="bg-neutral-950 border border-sky-500/30 rounded-xl p-3 space-y-1.5">
+                            <div class="font-bold text-sky-300">🎯 Пограничные (${borderline.length})</div>
+                            ${borderline.length ? borderline.slice(0, 6).map(x => `
+                                <button type="button" onclick="openStudentCardModal('${escapeJsArg(x.cls)}', '${escapeJsArg(x.stId)}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition" title="${escapeHtml(x.subj)}: не хватает ${x.needPct}% до «${x.targetMark}»">
+                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${escapeHtml(x.cls)}</strong> ${escapeHtml(x.name)}</span>
+                                    <span class="${x.targetMark === '5' ? 'text-emerald-400' : 'text-sky-400'} font-bold shrink-0">${x.pct}% →${x.targetMark}</span>
+                                </button>
+                            `).join('') : '<div class="text-zinc-500">Нет на границе 62–64% / 82–84%</div>'}
+                        </div>
+                        <div class="bg-neutral-950 border border-rose-500/30 rounded-xl p-3 space-y-1.5">
+                            <div class="font-bold text-rose-300">📌 Долги СОР/СОЧ (${sorDebtors.length})</div>
+                            ${sorDebtors.length ? sorDebtors.slice(0, 6).map(x => `
+                                <button type="button" onclick="openStudentCardModal('${escapeJsArg(x.cls)}', '${escapeJsArg(x.stId)}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition" title="${escapeHtml(x.subj)} • ${x.kind} от ${x.dateShort}">
+                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${escapeHtml(x.cls)}</strong> ${escapeHtml(x.name)}</span>
+                                    <span class="text-rose-300 font-bold shrink-0">${x.kind} ${x.dateShort}</span>
+                                </button>
+                            `).join('') : '<div class="text-zinc-500">Все СОР/СОЧ сданы</div>'}
+                        </div>
                         <div class="bg-neutral-950 border border-red-500/25 rounded-xl p-3 space-y-1.5">
                             <div class="font-bold text-red-300">📉 Низкий результат (${lowRisk.length})</div>
                             ${lowRisk.length ? lowRisk.slice(0, 6).map(x => `
-                                <button type="button" onclick="openStudentCardModal('${x.cls}', '${x.stId}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
-                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${x.cls}</strong> ${escapeHtml(x.name)}</span>
+                                <button type="button" onclick="openStudentCardModal('${escapeJsArg(x.cls)}', '${escapeJsArg(x.stId)}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
+                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${escapeHtml(x.cls)}</strong> ${escapeHtml(x.name)}</span>
                                     <span class="text-red-400 font-bold shrink-0">${x.pct}%</span>
                                 </button>
                             `).join('') : '<div class="text-zinc-500">Нет учащихся в группе риска</div>'}
                         </div>
                         <div class="bg-neutral-950 border border-orange-500/25 rounded-xl p-3 space-y-1.5">
-                            <div class="font-bold text-orange-300">🚪 Частые пропуски 3+ (${highAbsences.length})</div>
+                            <div class="font-bold text-orange-300">🚪 Пропуски 3+ (${highAbsences.length})</div>
                             ${highAbsences.length ? highAbsences.slice(0, 6).map(x => `
-                                <button type="button" onclick="openStudentCardModal('${x.cls}', '${x.stId}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
-                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${x.cls}</strong> ${escapeHtml(x.name)}</span>
+                                <button type="button" onclick="openStudentCardModal('${escapeJsArg(x.cls)}', '${escapeJsArg(x.stId)}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
+                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${escapeHtml(x.cls)}</strong> ${escapeHtml(x.name)}</span>
                                     <span class="text-orange-400 font-bold shrink-0">${x.absences} Н</span>
                                 </button>
                             `).join('') : '<div class="text-zinc-500">Систематических пропусков нет</div>'}
                         </div>
                         <div class="bg-neutral-950 border border-amber-400/25 rounded-xl p-3 space-y-1.5">
-                            <div class="font-bold text-amber-300">❓ Без оценок ФО (${ungradedAlert.length})</div>
+                            <div class="font-bold text-amber-300">❓ Без ФО (${ungradedAlert.length})</div>
                             ${ungradedAlert.length ? ungradedAlert.slice(0, 6).map(x => `
-                                <button type="button" onclick="openStudentCardModal('${x.cls}', '${x.stId}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
-                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${x.cls}</strong> ${escapeHtml(x.name)}</span>
+                                <button type="button" onclick="openStudentCardModal('${escapeJsArg(x.cls)}', '${escapeJsArg(x.stId)}')" class="w-full text-left flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-neutral-900 transition">
+                                    <span class="text-zinc-200 truncate"><strong class="text-amber-300">${escapeHtml(x.cls)}</strong> ${escapeHtml(x.name)}</span>
                                     <span class="text-zinc-400 shrink-0">спросить</span>
                                 </button>
                             `).join('') : '<div class="text-zinc-500">У всех накоплены оценки ФО</div>'}
@@ -10007,10 +10993,40 @@
             `;
         }
 
+        function copySorDebtorsReport() {
+            const snap = window._lastRiskSnapshot;
+            if (!snap || !snap.sorDebtors || !snap.sorDebtors.length) {
+                showToast('Должников по СОР/СОЧ нет');
+                return;
+            }
+            const byClass = {};
+            snap.sorDebtors.forEach(d => {
+                if (!byClass[d.cls]) byClass[d.cls] = [];
+                byClass[d.cls].push(`• ${d.name} — ${d.kind} (${d.subj}, ${d.dateShort})${d.wasAbsent ? ' [отсутствовал]' : ''}`);
+            });
+            const lines = [`📌 Должники по СОР/СОЧ (${snap.qNum} четверть):`, ''];
+            Object.entries(byClass).forEach(([cls, items]) => {
+                lines.push(`【${cls} класс】`);
+                lines.push(...items);
+                lines.push('');
+            });
+            lines.push(`Педагог: ${getTeacherProfile().shortName}`);
+            copyTextSafe(lines.join('\n').trim());
+            showToast(`📌 Список должников (${snap.sorDebtors.length}) скопирован для кл. руководителя`);
+        }
+
         function copyRiskMonitorReport() {
             const snap = window._lastRiskSnapshot;
             if (!snap) return;
             const lines = [`⚠️ Сводка «Зона внимания» (${snap.qNum} четверть):`];
+            if (snap.borderline && snap.borderline.length) {
+                lines.push('\n🎯 Пограничные оценки (можно вытянуть):');
+                snap.borderline.forEach(x => lines.push(`• ${x.cls} — ${x.name} (${x.subj}): ${x.pct}% (до «${x.targetMark}» нужно +${x.needPct}%)`));
+            }
+            if (snap.sorDebtors && snap.sorDebtors.length) {
+                lines.push('\n📌 Должники по СОР/СОЧ:');
+                snap.sorDebtors.forEach(x => lines.push(`• ${x.cls} — ${x.name}: ${x.kind} от ${x.dateShort} (${x.subj})`));
+            }
             if (snap.lowRisk.length) {
                 lines.push('\n📉 Низкий результат:');
                 snap.lowRisk.forEach(x => lines.push(`• ${x.cls} — ${x.name} (${x.subj}): ${x.pct}%`));
@@ -10081,9 +11097,9 @@
 <body>
   <h2>Краткосрочный план урока (КСП)</h2>
   <table>
-    <tr><th style="width:28%;">Организация образования</th><td>КГУ «ОШ № 48», г. Караганда</td></tr>
+    <tr><th style="width:28%;">Организация образования</th><td>${escapeHtml(getTeacherProfile().schoolFull)}</td></tr>
     <tr><th>Предмет / Класс</th><td>${escapeHtml(ctx.subjectName)} • ${escapeHtml(ctx.className)} класс</td></tr>
-    <tr><th>ФИО педагога</th><td>Хомин Руслан Витальевич</td></tr>
+    <tr><th>ФИО педагога</th><td>${escapeHtml(getTeacherProfile().fullName)}</td></tr>
     <tr><th>Дата</th><td>${escapeHtml(ctx.dateDisplay)}</td></tr>
     <tr><th>Тема урока (по КТП)</th><td><strong>${escapeHtml(ctx.ktpTopic)}</strong></td></tr>
     <tr><th>Цели урока / Критерии успеха</th><td class="pre">${escapeHtml(goals || '1. Освоить ключевые понятия и правила темы урока.\n2. Применить знания на практике с формативным оцениванием (1–10 баллов).')}</td></tr>
@@ -10215,9 +11231,9 @@
 <body>
   <h2>ТАБЕЛЬ ПРОВЕДЁННЫХ ЗАНЯТИЙ НАДОМНОГО ОБУЧЕНИЯ (${qNum} ЧЕТВЕРТЬ)</h2>
   <div class="meta">
-    <strong>Организация образования:</strong> КГУ «ОШ № 48», г. Караганда<br>
+    <strong>Организация образования:</strong> ${escapeHtml(getTeacherProfile().schoolFull)}<br>
     <strong>Класс / Учащийся:</strong> 5 «В» — ${escapeHtml(studentName)}<br>
-    <strong>Педагог:</strong> Хомин Руслан Витальевич<br>
+    <strong>Педагог:</strong> ${escapeHtml(getTeacherProfile().fullName)}<br>
     <strong>Всего занятий в табеле:</strong> ${rows.length}
   </div>
   <table>
@@ -10233,7 +11249,7 @@
     </thead>
     <tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center;">Нет данных за выбранную четверть</td></tr>'}</tbody>
   </table>
-  <p style="margin-top:20pt;">Педагог: Хомин Р.В. ___________________ &nbsp;&nbsp;&nbsp; Родитель: ___________________</p>
+  <p style="margin-top:20pt;">Педагог: ${escapeHtml(getTeacherProfile().shortName)} ___________________ &nbsp;&nbsp;&nbsp; Родитель: ___________________</p>
 </body>
 </html>`;
 
@@ -10259,6 +11275,7 @@
             const gapsToggle = document.getElementById('toggle-gaps');
             if (gapsToggle) gapsToggle.checked = state.showGaps;
 
+            applyProfileToUI();
             initPwaManifestAndIcon();
             updateBellIcon();
             updateKtpOffsetBadge();
@@ -10277,7 +11294,10 @@
             (async () => {
                 const restoredFromIdb = wasEmptyDevice ? await restoreMainStateFromIdbIfEmpty() : false;
                 if (typeof autoSyncFromCloudOnLoad === 'function') {
-                    autoSyncFromCloudOnLoad(wasEmptyDevice && !restoredFromIdb);
+                    await autoSyncFromCloudOnLoad(wasEmptyDevice && !restoredFromIdb);
+                }
+                if (wasEmptyDevice && !restoredFromIdb && !hasCloudCredentials() && !(state.profile && state.profile.onboardingDone)) {
+                    openOnboardingModal(false);
                 }
             })();
 
@@ -10663,7 +11683,10 @@
       }
     });
 
-    ['sorSochConfigs', 'lessonMaterials', 'lessonNotesByDate', 'completedByDate', 'edumarkSyncedByDate', 'ktpOffsets'].forEach(dictKey => {
+    if (loc.profile && typeof loc.profile === 'object') {
+      merged.profile = { ...(merged.profile || {}), ...loc.profile };
+    }
+    ['sorSochConfigs', 'lessonMaterials', 'lessonNotesByDate', 'completedByDate', 'edumarkSyncedByDate', 'ktpOffsets', 'customKtp', 'ktpCourseMeta'].forEach(dictKey => {
       merged[dictKey] = { ...(merged[dictKey] || {}), ...(loc[dictKey] || {}) };
     });
 
@@ -10914,6 +11937,7 @@
       if (count > 0) {
         if (remoteUpdated) localStorage.setItem(PORTAL_CLOUD_UPDATED_KEY, remoteUpdated);
         loadState();
+        applyProfileToUI();
         updateBellIcon();
         updateKtpOffsetBadge();
         initCloudAutosaveUI();
