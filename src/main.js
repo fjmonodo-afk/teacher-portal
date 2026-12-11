@@ -21,7 +21,7 @@ import './modules/cloud-sync.js';
 import './modules/supabase-auth.js';
 
 function initPortal() {
-  const wasEmptyDevice = !localStorage.getItem(getActiveStorageKey());
+  const wasEmptyDevice = !localStorage.getItem(getActiveStorageKey()) && !localStorage.getItem('teacher_portal_khomin_2026_2027_v1');
   loadState();
   state.selectedMonday = getMondayOfWeek(new Date());
   const gapsToggle = document.getElementById('toggle-gaps');

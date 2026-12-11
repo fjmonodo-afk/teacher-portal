@@ -135,6 +135,7 @@ function selectKtpCourse(courseKey) {
     state.ktpBrowserCourse = courseKey;
     renderKtpCourseTabs();
     renderKtpBrowserTable();
+    syncKtpAutoScheduleFormFromCourse(courseKey);
 }
 
 function ensureEditableKtpList(courseKey) {
@@ -145,20 +146,183 @@ function ensureEditableKtpList(courseKey) {
     return state.customKtp[courseKey];
 }
 
+function getSelectedKtpWeekdays() {
+    const cbs = document.querySelectorAll('.ktp-wd-cb:checked');
+    return Array.from(cbs).map(cb => Number(cb.value)).filter(d => d >= 1 && d <= 6).sort((a, b) => a - b);
+}
+
+function setSelectedKtpWeekdays(daysArr) {
+    const set = new Set((daysArr || []).map(Number));
+    document.querySelectorAll('.ktp-wd-cb').forEach(cb => {
+        cb.checked = set.has(Number(cb.value));
+    });
+}
+
+function inferCourseDefaultWeekdays(courseKey) {
+    const meta = (state.ktpCourseMeta && state.ktpCourseMeta[courseKey]) || {};
+    if (Array.isArray(meta.weekdays) && meta.weekdays.length > 0) {
+        return meta.weekdays.slice().sort((a, b) => a - b);
+    }
+    const pat = String(meta.classPattern || '').toUpperCase().trim();
+    const subj = String(meta.subjectName || '').toLowerCase().trim();
+    const matchedDays = new Set();
+    (state.lessons || []).forEach(l => {
+        const lCls = String(l.className || '').toUpperCase().trim();
+        const lSubj = String(l.subject || '').toLowerCase().trim();
+        const clsOk = !pat || lCls === pat || lCls.startsWith(pat);
+        const subjOk = !subj || !lSubj || lSubj === subj;
+        if (clsOk && subjOk && l.day >= 1 && l.day <= 6) {
+            matchedDays.add(Number(l.day));
+        }
+    });
+    if (matchedDays.size > 0) return Array.from(matchedDays).sort((a, b) => a - b);
+    if (subj.includes('литер')) return [2, 4];
+    if (subj.includes('русск')) return [1, 3, 5];
+    return [1, 3, 5];
+}
+
+function syncKtpAutoScheduleFormFromCourse(courseKey) {
+    const meta = (state.ktpCourseMeta && state.ktpCourseMeta[courseKey]) || {};
+    const dateInp = document.getElementById('ktp-first-lesson-date');
+    const skipCb = document.getElementById('ktp-skip-holidays');
+    if (dateInp) {
+        if (meta.firstLessonDate) {
+            dateInp.value = meta.firstLessonDate;
+        } else {
+            const p = getTeacherProfile();
+            const q1Start = (p.quarters && p.quarters[1] && p.quarters[1][0]) || '2026-09-01';
+            dateInp.value = q1Start;
+        }
+    }
+    if (skipCb) {
+        skipCb.checked = meta.skipHolidays !== false;
+    }
+    setSelectedKtpWeekdays(inferCourseDefaultWeekdays(courseKey));
+    updateKtpAutoDatePreview();
+}
+
+function toggleKtpAutoDateControls() {
+    const enabled = Boolean(document.getElementById('ktp-auto-date-enabled')?.checked);
+    const box = document.getElementById('ktp-auto-date-controls');
+    if (box) {
+        box.classList.toggle('opacity-50', !enabled);
+        box.classList.toggle('pointer-events-none', !enabled);
+    }
+    updateKtpAutoDatePreview();
+}
+
+function isDateInAcademicBreak(dateObj) {
+    const p = getTeacherProfile();
+    if (!p.quarters) return false;
+    const t = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
+    let inAnyQuarter = false;
+    let minStart = Infinity;
+    let maxEnd = -Infinity;
+    for (let q = 1; q <= 4; q++) {
+        const pair = p.quarters[q];
+        if (!Array.isArray(pair) || !pair[0] || !pair[1]) continue;
+        const s = parseIsoLocal(pair[0], null);
+        const e = parseIsoLocal(pair[1], null);
+        if (!s || !e) continue;
+        const st = s.getTime();
+        const et = e.getTime();
+        if (st < minStart) minStart = st;
+        if (et > maxEnd) maxEnd = et;
+        if (t >= st && t <= et) inAnyQuarter = true;
+    }
+    if (minStart === Infinity || maxEnd === -Infinity) return false;
+    // Если дата внутри учебного года (между началом 1-й и концом 4-й четверти), но не попадает ни в одну четверть — это каникулы
+    if (t >= minStart && t <= maxEnd && !inAnyQuarter) return true;
+    return false;
+}
+
+function generateLessonDatesSequence(count, firstDateIso, weekdays, skipHolidays = true) {
+    if (!count || count <= 0) return [];
+    const validDays = Array.from(new Set((weekdays || []).map(Number).filter(d => d >= 1 && d <= 6)));
+    if (!validDays.length) return [];
+    const startObj = parseIsoLocal(firstDateIso, new Date());
+    const cursor = new Date(startObj.getFullYear(), startObj.getMonth(), startObj.getDate());
+    const result = [];
+    let guard = 0;
+    while (result.length < count && guard < 1500) {
+        guard++;
+        const jsDay = cursor.getDay(); // 0=Вс, 1=Пн..6=Сб
+        const isoDay = jsDay === 0 ? 7 : jsDay;
+        if (validDays.includes(isoDay)) {
+            if (!skipHolidays || !isDateInAcademicBreak(cursor)) {
+                result.push(formatDateDDMMYYYY(cursor));
+            }
+        }
+        cursor.setDate(cursor.getDate() + 1);
+    }
+    return result;
+}
+
+function updateKtpAutoDatePreview() {
+    const prevEl = document.getElementById('ktp-auto-date-preview');
+    if (!prevEl) return;
+    const enabled = Boolean(document.getElementById('ktp-auto-date-enabled')?.checked);
+    if (!enabled) {
+        prevEl.textContent = 'Даты берутся из вставленного текста';
+        return;
+    }
+    const firstIso = document.getElementById('ktp-first-lesson-date')?.value || '';
+    const weekdays = getSelectedKtpWeekdays();
+    const skipHolidays = Boolean(document.getElementById('ktp-skip-holidays')?.checked);
+    if (!firstIso || !weekdays.length) {
+        prevEl.textContent = 'Выберите дату первого урока и хотя бы 1 день недели';
+        return;
+    }
+    const taVal = (document.getElementById('ktp-import-textarea')?.value || '').trim();
+    const count = taVal
+        ? parseKtpImportRows(taVal, { allowNoDate: true }).length
+        : getKtpList(state.ktpBrowserCourse).length;
+    const targetCount = Math.max(1, count);
+    const dates = generateLessonDatesSequence(targetCount, firstIso, weekdays, skipHolidays);
+    if (!dates.length) {
+        prevEl.textContent = '';
+        return;
+    }
+    if (count > 0) {
+        prevEl.textContent = `Уроков: ${dates.length} • с ${dates[0]} по ${dates[dates.length - 1]}`;
+    } else {
+        prevEl.textContent = `Старт с ${dates[0]}`;
+    }
+}
+
 function toggleKtpImportPanel() {
     const p = document.getElementById('ktp-import-panel');
     if (!p) return;
+    const willShow = p.classList.contains('hidden');
     p.classList.toggle('hidden');
     const cur = getAllKtpCourses().find(c => c.key === state.ktpBrowserCourse);
     const lbl = document.getElementById('ktp-import-target-name');
     if (lbl) lbl.textContent = cur ? cur.label : state.ktpBrowserCourse;
+    if (willShow) {
+        syncKtpAutoScheduleFormFromCourse(state.ktpBrowserCourse);
+    }
+}
+
+function openKtpAutoSchedulePanel() {
+    const p = document.getElementById('ktp-import-panel');
+    if (p && p.classList.contains('hidden')) {
+        toggleKtpImportPanel();
+    } else {
+        syncKtpAutoScheduleFormFromCourse(state.ktpBrowserCourse);
+    }
+    const autoCb = document.getElementById('ktp-auto-date-enabled');
+    if (autoCb && !autoCb.checked) {
+        autoCb.checked = true;
+        toggleKtpAutoDateControls();
+    }
+    document.getElementById('ktp-first-lesson-date')?.focus();
 }
 
 function openCreateCustomKtpCourse() {
-    const clsPat = prompt('Для какого класса или параллели создаём КТП? (например: 8А или 8 для всей параллели):', '');
+    const clsPat = prompt('Для какого класса или параллели создаём КТП? (например: 6В или 6 для всей параллели):', '');
     if (clsPat === null || !clsPat.trim()) return;
     const prof = getTeacherProfile();
-    const subj = prompt('Название предмета (точно как в расписании):', prof.subjects[0] || 'Математика');
+    const subj = prompt('Название предмета (точно как в расписании):', prof.subjects[0] || 'Русский язык');
     if (subj === null || !subj.trim()) return;
     const cleanCls = clsPat.trim().toUpperCase();
     const cleanSubj = subj.trim();
@@ -177,7 +341,8 @@ function openCreateCustomKtpCourse() {
     renderKtpBrowserTable();
     const p = document.getElementById('ktp-import-panel');
     if (p && p.classList.contains('hidden')) toggleKtpImportPanel();
-    showToast(`Создан курс КТП: ${cleanCls} • ${cleanSubj}. Теперь вставьте строки из Excel!`);
+    else syncKtpAutoScheduleFormFromCourse(key);
+    showToast(`Создан курс КТП: ${cleanCls} • ${cleanSubj}. Укажите дату первого урока и дни недели!`);
 }
 
 function normalizeKtpDateStr(rawDate) {
@@ -196,7 +361,14 @@ function normalizeKtpDateStr(rawDate) {
     return s;
 }
 
-function parseKtpImportRows(rawText) {
+function isLikelyKtpTableHeader(text) {
+    const low = String(text || '').toLowerCase().trim();
+    if (!low) return true;
+    return /^(№|п\/п|тема(\s+урока)?|дата|часы|кол-во\s+часов|раздел|четверть)$/i.test(low);
+}
+
+function parseKtpImportRows(rawText, opts = {}) {
+    const allowNoDate = Boolean(opts.allowNoDate);
     const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const rows = [];
     let autoNum = 1;
@@ -216,25 +388,98 @@ function parseKtpImportRows(rawText) {
             } else if (/\d{1,2}[./-]\d{1,2}/.test(parts[0])) {
                 dateStr = normalizeKtpDateStr(parts[0]);
                 topic = parts.slice(1).join(' ').trim();
+            } else if (allowNoDate && !isNaN(p0Num)) {
+                num = p0Num;
+                // Если 3-й столбец — количество часов (например "1"), а тема во 2-м столбце
+                const rest = parts.slice(1).filter(x => x && !/^\d+$/.test(x) && !/^\d{1,2}[./-]\d{1,2}/.test(x));
+                topic = rest.join(' ').trim();
+            } else if (allowNoDate && !isLikelyKtpTableHeader(parts[0])) {
+                const rest = parts.filter(x => x && !/^\d+$/.test(x));
+                topic = rest.join(' ').trim();
             } else {
                 continue; // заголовок таблицы
             }
-        } else if (parts && parts.length === 2 && /\d{1,2}[./-]\d{1,2}/.test(parts[0])) {
-            dateStr = normalizeKtpDateStr(parts[0]);
-            topic = parts[1];
+        } else if (parts && parts.length === 2) {
+            if (/\d{1,2}[./-]\d{1,2}/.test(parts[0])) {
+                dateStr = normalizeKtpDateStr(parts[0]);
+                topic = parts[1];
+            } else if (allowNoDate) {
+                const p0Num = parseInt(parts[0].replace(/[^\d]/g, ''), 10);
+                if (!isNaN(p0Num) && String(p0Num) === parts[0].replace(/[.)]/g, '').trim()) {
+                    num = p0Num;
+                    topic = parts[1];
+                } else if (!isLikelyKtpTableHeader(parts[0])) {
+                    topic = /^\d+$/.test(parts[1]) ? parts[0] : parts.join(' ').trim();
+                }
+            }
         } else {
             const m = line.match(/^(?:(\d+)[.)]?\s+)?(\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?|\d{4}-\d{2}-\d{2})\s+(.+)$/);
-            if (!m) continue;
-            if (m[1]) num = parseInt(m[1], 10);
-            dateStr = normalizeKtpDateStr(m[2]);
-            topic = m[3].trim();
+            if (m) {
+                if (m[1]) num = parseInt(m[1], 10);
+                dateStr = normalizeKtpDateStr(m[2]);
+                topic = m[3].trim();
+            } else if (allowNoDate) {
+                const mNoDate = line.match(/^(?:(\d+)[.)]\s+)?(.+)$/);
+                if (mNoDate && !isLikelyKtpTableHeader(mNoDate[2])) {
+                    if (mNoDate[1]) num = parseInt(mNoDate[1], 10);
+                    topic = mNoDate[2].trim();
+                }
+            }
         }
-        if (dateStr && topic) {
+        if (topic && !isLikelyKtpTableHeader(topic) && (dateStr || allowNoDate)) {
             rows.push([num, dateStr, topic]);
             autoNum = num + 1;
         }
     }
     return rows;
+}
+
+function saveCourseAutoScheduleMeta(courseKey, firstLessonDate, weekdays, skipHolidays) {
+    if (!state.ktpCourseMeta) state.ktpCourseMeta = {};
+    if (!state.ktpCourseMeta[courseKey]) {
+        const cur = getAllKtpCourses().find(c => c.key === courseKey);
+        state.ktpCourseMeta[courseKey] = {
+            label: cur ? cur.label : courseKey,
+            classPattern: cur?.classPattern || '',
+            subjectName: cur?.subjectName || ''
+        };
+    }
+    state.ktpCourseMeta[courseKey].firstLessonDate = firstLessonDate;
+    state.ktpCourseMeta[courseKey].weekdays = weekdays;
+    state.ktpCourseMeta[courseKey].skipHolidays = skipHolidays;
+}
+
+function applyAutoDatesToExistingCourse() {
+    const courseKey = state.ktpBrowserCourse;
+    const list = ensureEditableKtpList(courseKey);
+    if (!list.length) {
+        showToast('В текущем курсе пока нет тем для расчёта дат');
+        return;
+    }
+    const firstIso = document.getElementById('ktp-first-lesson-date')?.value || '';
+    const weekdays = getSelectedKtpWeekdays();
+    const skipHolidays = Boolean(document.getElementById('ktp-skip-holidays')?.checked);
+    if (!firstIso || !weekdays.length) {
+        showToast('Укажите дату первого урока и выберите дни недели');
+        return;
+    }
+    const dates = generateLessonDatesSequence(list.length, firstIso, weekdays, skipHolidays);
+    if (dates.length < list.length) {
+        showToast('Не удалось построить расписание на весь объём тем');
+        return;
+    }
+    if (typeof pushAutoSnapshot === 'function') pushAutoSnapshot(`Авто-даты КТП (${courseKey})`);
+    list.forEach((row, idx) => {
+        row[0] = idx + 1;
+        row[1] = dates[idx];
+    });
+    saveCourseAutoScheduleMeta(courseKey, firstIso, weekdays, skipHolidays);
+    saveState();
+    renderKtpCourseTabs();
+    renderKtpBrowserTable();
+    renderAll();
+    updateKtpAutoDatePreview();
+    showToast(`📅 Даты расставлены для ${list.length} ур. (с ${dates[0]} по ${dates[dates.length - 1]})`);
 }
 
 function runKtpBulkImport(mode) {
@@ -243,25 +488,64 @@ function runKtpBulkImport(mode) {
         showToast('Вставьте строки КТП в поле импорта');
         return;
     }
-    const parsed = parseKtpImportRows(ta.value);
+    const autoDateEnabled = Boolean(document.getElementById('ktp-auto-date-enabled')?.checked);
+    const parsed = parseKtpImportRows(ta.value, { allowNoDate: autoDateEnabled });
     if (!parsed.length) {
-        showToast('Не удалось распознать строки. Формат: № [Tab] ДД.ММ.ГГГГ [Tab] Тема');
+        showToast(autoDateEnabled
+            ? 'Не удалось распознать строки. Вставьте список тем или таблицу из Word/Excel.'
+            : 'Не удалось распознать строки с датами. Включите авто-расчёт дат выше или укажите даты в формате ДД.ММ.ГГГГ.');
         return;
     }
-    if (typeof pushAutoSnapshot === 'function') pushAutoSnapshot(`Импорт КТП (${state.ktpBrowserCourse})`);
-    const list = ensureEditableKtpList(state.ktpBrowserCourse);
+
+    const courseKey = state.ktpBrowserCourse;
+    const list = ensureEditableKtpList(courseKey);
+
+    if (autoDateEnabled) {
+        const firstIso = document.getElementById('ktp-first-lesson-date')?.value || '';
+        const weekdays = getSelectedKtpWeekdays();
+        const skipHolidays = Boolean(document.getElementById('ktp-skip-holidays')?.checked);
+        if (!firstIso || !weekdays.length) {
+            showToast('Укажите дату первого урока и выберите дни недели');
+            return;
+        }
+        let startFromIso = firstIso;
+        if (mode === 'append' && list.length > 0) {
+            const lastDateStr = list[list.length - 1][1];
+            const lastDateObj = parseDDMMYYYY(lastDateStr);
+            if (!isNaN(lastDateObj.getTime())) {
+                lastDateObj.setDate(lastDateObj.getDate() + 1);
+                startFromIso = toInputDateValue(lastDateObj);
+            }
+        }
+        const generatedDates = generateLessonDatesSequence(parsed.length, startFromIso, weekdays, skipHolidays);
+        if (generatedDates.length < parsed.length) {
+            showToast('Не удалось рассчитать даты для всех уроков. Проверьте выбранные дни недели.');
+            return;
+        }
+        parsed.forEach((row, idx) => {
+            row[1] = generatedDates[idx];
+        });
+        saveCourseAutoScheduleMeta(courseKey, firstIso, weekdays, skipHolidays);
+    } else if (parsed.some(r => !r[1])) {
+        showToast('В части строк не указана дата. Включите «Автоматически расставить даты» выше.');
+        return;
+    }
+
+    if (typeof pushAutoSnapshot === 'function') pushAutoSnapshot(`Импорт КТП (${courseKey})`);
     if (mode === 'replace') {
-        state.customKtp[state.ktpBrowserCourse] = parsed;
+        parsed.forEach((r, i) => { r[0] = r[0] || (i + 1); });
+        state.customKtp[courseKey] = parsed;
     } else {
         const startNum = list.length + 1;
-        parsed.forEach((r, i) => list.push([r[0] || (startNum + i), r[1], r[2]]));
+        parsed.forEach((r, i) => list.push([startNum + i, r[1], r[2]]));
     }
     ta.value = '';
     saveState();
     renderKtpCourseTabs();
     renderKtpBrowserTable();
     renderAll();
-    showToast(`Импортировано тем КТП: ${parsed.length}`);
+    updateKtpAutoDatePreview();
+    showToast(`✅ Импортировано тем КТП: ${parsed.length}${autoDateEnabled ? ' (даты расставлены автоматически)' : ''}`);
 }
 
 function addKtpRowInteractive() {
@@ -822,10 +1106,22 @@ Object.assign(globalThis, {
   renderKtpCourseTabs,
   selectKtpCourse,
   ensureEditableKtpList,
+  getSelectedKtpWeekdays,
+  setSelectedKtpWeekdays,
+  inferCourseDefaultWeekdays,
+  syncKtpAutoScheduleFormFromCourse,
+  toggleKtpAutoDateControls,
+  isDateInAcademicBreak,
+  generateLessonDatesSequence,
+  updateKtpAutoDatePreview,
   toggleKtpImportPanel,
+  openKtpAutoSchedulePanel,
   openCreateCustomKtpCourse,
   normalizeKtpDateStr,
+  isLikelyKtpTableHeader,
   parseKtpImportRows,
+  saveCourseAutoScheduleMeta,
+  applyAutoDatesToExistingCourse,
   runKtpBulkImport,
   addKtpRowInteractive,
   editKtpRowInteractive,
@@ -867,10 +1163,22 @@ export {
   renderKtpCourseTabs,
   selectKtpCourse,
   ensureEditableKtpList,
+  getSelectedKtpWeekdays,
+  setSelectedKtpWeekdays,
+  inferCourseDefaultWeekdays,
+  syncKtpAutoScheduleFormFromCourse,
+  toggleKtpAutoDateControls,
+  isDateInAcademicBreak,
+  generateLessonDatesSequence,
+  updateKtpAutoDatePreview,
   toggleKtpImportPanel,
+  openKtpAutoSchedulePanel,
   openCreateCustomKtpCourse,
   normalizeKtpDateStr,
+  isLikelyKtpTableHeader,
   parseKtpImportRows,
+  saveCourseAutoScheduleMeta,
+  applyAutoDatesToExistingCourse,
   runKtpBulkImport,
   addKtpRowInteractive,
   editKtpRowInteractive,

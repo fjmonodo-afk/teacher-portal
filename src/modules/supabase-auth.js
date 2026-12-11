@@ -10,6 +10,18 @@ function getUserCloudUpdatedKey(userId) {
   return userId ? `${PORTAL_CLOUD_UPDATED_KEY}__${userId}` : PORTAL_CLOUD_UPDATED_KEY;
 }
 
+function parseAuthHashParams() {
+  const h = String(window.location.hash || '');
+  if (!h || h.length < 2) return {};
+  const raw = h.startsWith('#') ? h.slice(1) : h;
+  const params = new URLSearchParams(raw);
+  const obj = {};
+  for (const [k, v] of params.entries()) {
+    obj[k] = v;
+  }
+  return obj;
+}
+
 function scrubUrlAuthHashIfPresent() {
   try {
     if (window.location.hash && /access_token=|refresh_token=|error_description=/i.test(window.location.hash)) {
@@ -784,16 +796,40 @@ async function initSupabaseAuth() {
   if (!sb) return false;
 
   try {
+    const hashObj = parseAuthHashParams();
+    if (hashObj.error_description) {
+      showToast('Ошибка входа: ' + decodeURIComponent(hashObj.error_description.replace(/\+/g, ' ')));
+    }
+    if (hashObj.access_token && hashObj.refresh_token) {
+      const { data: setSessData, error: setSessErr } = await sb.auth.setSession({
+        access_token: hashObj.access_token,
+        refresh_token: hashObj.refresh_token,
+      });
+      scrubUrlAuthHashIfPresent();
+      if (!setSessErr && setSessData?.session?.user) {
+        _sbSession = setSessData.session;
+        _sbUser = setSessData.session.user;
+        if (typeof setActiveStorageUser === 'function') {
+          setActiveStorageUser(_sbUser.id);
+        }
+        updateAuthUI();
+        await supabaseLoadWorkspace({ silent: false, mergeLocal: true });
+      }
+    }
+
     const { data } = await sb.auth.getSession();
     scrubUrlAuthHashIfPresent();
     if (data?.session?.user) {
+      const isNewUser = !_sbUser || _sbUser.id !== data.session.user.id;
       _sbSession = data.session;
       _sbUser = data.session.user;
-      if (typeof setActiveStorageUser === 'function') {
+      if (isNewUser && typeof setActiveStorageUser === 'function') {
         setActiveStorageUser(_sbUser.id);
       }
       updateAuthUI();
-      await supabaseLoadWorkspace({ silent: true, mergeLocal: true });
+      if (isNewUser) {
+        await supabaseLoadWorkspace({ silent: true, mergeLocal: true });
+      }
     }
 
     sb.auth.onAuthStateChange(async (event, session) => {

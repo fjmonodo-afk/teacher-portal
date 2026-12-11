@@ -127,7 +127,10 @@ function loadState() {
     if (typeof invalidateQuarterCache === 'function') invalidateQuarterCache();
     resetInMemoryStateToEmpty();
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        let raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw && STORAGE_KEY === DEFAULT_STORAGE_KEY) {
+            raw = localStorage.getItem('teacher_portal_khomin_2026_2027_v1');
+        }
         if (raw) {
             const parsed = JSON.parse(raw);
             const pIn = (parsed.profile && typeof parsed.profile === 'object') ? parsed.profile : {};
@@ -750,12 +753,20 @@ async function restoreMainStateFromIdbIfEmpty() {
     if (localStorage.getItem(curKey)) return false;
     try {
         const db = await openMainStateIdb();
-        const saved = await new Promise((resolve, reject) => {
+        let saved = await new Promise((resolve, reject) => {
             const tx = db.transaction(MAIN_IDB_STORE, 'readonly');
             const req = tx.objectStore(MAIN_IDB_STORE).get(curKey);
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => reject(req.error);
         });
+        if (!saved && curKey === DEFAULT_STORAGE_KEY) {
+            saved = await new Promise((resolve, reject) => {
+                const tx = db.transaction(MAIN_IDB_STORE, 'readonly');
+                const req = tx.objectStore(MAIN_IDB_STORE).get('teacher_portal_khomin_2026_2027_v1');
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => reject(req.error);
+            });
+        }
         if (saved && typeof saved === 'string') {
             try { localStorage.setItem(STORAGE_KEY, saved); } catch (_) {}
             loadState();

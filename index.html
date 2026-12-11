@@ -1097,6 +1097,7 @@
                 <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-zinc-800/80 text-xs">
                     <div id="ktp-course-status-label" class="text-zinc-400"></div>
                     <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onclick="openKtpAutoSchedulePanel()" class="px-2.5 py-1 rounded-lg bg-sky-950/60 hover:bg-sky-500 text-sky-300 hover:text-neutral-950 border border-sky-500/35 font-bold transition">📅 Авто-даты</button>
                         <button type="button" onclick="addKtpRowInteractive()" class="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-amber-400 text-amber-300 hover:text-neutral-950 border border-amber-400/30 font-bold transition">+ Добавить строку</button>
                         <button type="button" onclick="copyCurrentKtpForExcel()" class="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 font-bold transition">📋 В Excel</button>
                         <button type="button" id="ktp-reset-course-btn" onclick="resetOrDeleteCurrentKtpCourse()" class="hidden px-2.5 py-1 rounded-lg bg-red-950/50 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 font-bold transition">↺ Сбросить курс</button>
@@ -1104,16 +1105,56 @@
                 </div>
             </div>
 
-            <!-- Выдвижная панель импорта КТП из Excel / Word -->
-            <div id="ktp-import-panel" class="hidden px-5 py-4 bg-neutral-950 border-b border-amber-400/35 space-y-3 shrink-0">
+            <!-- Выдвижная панель импорта КТП из Excel / Word + Авто-расчёт дат -->
+            <div id="ktp-import-panel" class="hidden px-5 py-4 bg-neutral-950 border-b border-amber-400/35 space-y-3 shrink-0 max-h-[55vh] overflow-y-auto">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-amber-300">📥 Импорт КТП из Excel, Google Таблиц или Word (3 столбца: № • Дата • Тема)</span>
+                    <span class="text-xs font-bold text-amber-300">📥 Импорт КТП из Excel, Google Таблиц или Word (с датами или только список тем)</span>
                     <button type="button" onclick="toggleKtpImportPanel()" class="text-xs text-zinc-400 hover:text-white">Скрыть ✕</button>
                 </div>
-                <textarea id="ktp-import-textarea" rows="5" placeholder="Вставьте скопированные строки из таблицы (Tab, ; или |):
-1	02.09.2026	Повторение. Морфология и орфография
-2	04.09.2026	Причастие как особая форма глагола
-3	07.09.2026	Причастный оборот. СОР №1" class="w-full rounded-xl border border-zinc-700 bg-neutral-900 text-zinc-100 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-amber-400 outline-none resize-y"></textarea>
+
+                <!-- Блок автоматического расчёта дат по первому уроку и дням недели -->
+                <div class="bg-neutral-900/95 border border-sky-500/35 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="ktp-auto-date-enabled" checked onchange="toggleKtpAutoDateControls()" class="w-4 h-4 rounded accent-amber-400">
+                            <span class="text-xs font-bold text-sky-300">📅 Автоматически расставить даты от первого урока (с учётом каникул четвертей)</span>
+                        </label>
+                        <span id="ktp-auto-date-preview" class="text-[11px] text-zinc-400"></span>
+                    </div>
+
+                    <div id="ktp-auto-date-controls" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
+                        <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">Дата первого урока</label>
+                            <input type="date" id="ktp-first-lesson-date" value="2026-09-01" onchange="updateKtpAutoDatePreview()" class="w-full rounded-xl border border-zinc-700 bg-neutral-950 text-zinc-100 px-3 py-1.5 text-xs focus:ring-2 focus:ring-amber-400 outline-none">
+                        </div>
+                        <div class="sm:col-span-5">
+                            <label class="block text-[11px] font-bold uppercase text-zinc-400 mb-1">Дни проведения уроков</label>
+                            <div class="flex flex-wrap gap-1.5" id="ktp-weekdays-group">
+                                <label class="cursor-pointer select-none"><input type="checkbox" value="1" class="ktp-wd-cb sr-only peer" onchange="updateKtpAutoDatePreview()"><span class="inline-block px-2.5 py-1.5 rounded-lg border border-zinc-700 bg-neutral-950 text-zinc-400 text-xs font-bold peer-checked:bg-amber-400 peer-checked:text-neutral-950 peer-checked:border-amber-400 transition">Пн</span></label>
+                                <label class="cursor-pointer select-none"><input type="checkbox" value="2" class="ktp-wd-cb sr-only peer" onchange="updateKtpAutoDatePreview()"><span class="inline-block px-2.5 py-1.5 rounded-lg border border-zinc-700 bg-neutral-950 text-zinc-400 text-xs font-bold peer-checked:bg-amber-400 peer-checked:text-neutral-950 peer-checked:border-amber-400 transition">Вт</span></label>
+                                <label class="cursor-pointer select-none"><input type="checkbox" value="3" class="ktp-wd-cb sr-only peer" onchange="updateKtpAutoDatePreview()"><span class="inline-block px-2.5 py-1.5 rounded-lg border border-zinc-700 bg-neutral-950 text-zinc-400 text-xs font-bold peer-checked:bg-amber-400 peer-checked:text-neutral-950 peer-checked:border-amber-400 transition">Ср</span></label>
+                                <label class="cursor-pointer select-none"><input type="checkbox" value="4" class="ktp-wd-cb sr-only peer" onchange="updateKtpAutoDatePreview()"><span class="inline-block px-2.5 py-1.5 rounded-lg border border-zinc-700 bg-neutral-950 text-zinc-400 text-xs font-bold peer-checked:bg-amber-400 peer-checked:text-neutral-950 peer-checked:border-amber-400 transition">Чт</span></label>
+                                <label class="cursor-pointer select-none"><input type="checkbox" value="5" class="ktp-wd-cb sr-only peer" onchange="updateKtpAutoDatePreview()"><span class="inline-block px-2.5 py-1.5 rounded-lg border border-zinc-700 bg-neutral-950 text-zinc-400 text-xs font-bold peer-checked:bg-amber-400 peer-checked:text-neutral-950 peer-checked:border-amber-400 transition">Пт</span></label>
+                                <label class="cursor-pointer select-none"><input type="checkbox" value="6" class="ktp-wd-cb sr-only peer" onchange="updateKtpAutoDatePreview()"><span class="inline-block px-2.5 py-1.5 rounded-lg border border-zinc-700 bg-neutral-950 text-zinc-400 text-xs font-bold peer-checked:bg-amber-400 peer-checked:text-neutral-950 peer-checked:border-amber-400 transition">Сб</span></label>
+                            </div>
+                        </div>
+                        <div class="sm:col-span-3 flex flex-col gap-1.5">
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer select-none">
+                                <input type="checkbox" id="ktp-skip-holidays" checked onchange="updateKtpAutoDatePreview()" class="w-3.5 h-3.5 rounded accent-amber-400">
+                                <span>Пропускать каникулы</span>
+                            </label>
+                            <button type="button" onclick="applyAutoDatesToExistingCourse()" class="w-full px-2.5 py-1.5 rounded-lg bg-sky-600/25 hover:bg-sky-500 text-sky-300 hover:text-neutral-950 border border-sky-500/40 text-[11px] font-bold transition" title="Пересчитать даты для уже загруженных строк текущего курса">Пересчитать текущий курс</button>
+                        </div>
+                    </div>
+                </div>
+
+                <textarea id="ktp-import-textarea" rows="5" oninput="updateKtpAutoDatePreview()" placeholder="Вставьте строки из Word или Excel (можно БЕЗ дат — только № и тема, или просто список тем по строкам):
+1	Повторение. Морфология и орфография
+2	Причастие как особая форма глагола
+3	Причастный оборот. СОР №1
+
+Или в классическом формате с датами (№ • Дата • Тема):
+1	02.09.2026	Повторение. Морфология и орфография" class="w-full rounded-xl border border-zinc-700 bg-neutral-900 text-zinc-100 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-amber-400 outline-none resize-y"></textarea>
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                     <span class="text-[11px] text-zinc-400">Импорт в выбранный курс: <strong id="ktp-import-target-name" class="text-amber-300"></strong></span>
                     <div class="flex items-center gap-2">
